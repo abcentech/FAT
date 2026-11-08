@@ -1,0 +1,17 @@
+{
+  "format": "FAT-Archive-v1",
+  "testimonies": [
+    {
+      "id": "FAT-SAMPLE-001",
+      "title": "A fictional example of gratitude",
+      "author": "Sample Member",
+      "originalText": "This is a fictional record to demonstrate the archive format. No real family information is included.",
+      "eventDate": "",
+      "submittedDate": "2026-11-08",
+      "category": "Thanksgiving",
+      "sourceUrl": "",
+      "notes": "Fictional sample only.",
+      "visibility": "private"
+    }
+  ]
+}
