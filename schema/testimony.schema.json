@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FAT Archive v1 (import only)",
+  "description": "Testimony data stays in private user storage. This schema and fictional examples only may be committed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "testimonies"
+  ],
+  "properties": {
+    "format": {
+      "const": "FAT-Archive-v1"
+    },
+    "testimonies": {
+      "type": "array",
+      "maxItems": 50000,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "author",
+          "originalText",
+          "submittedDate",
+          "category"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1
+          },
+          "originalText": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eventDate": {
+            "type": "string",
+            "description": "ISO YYYY-MM-DD or empty for unknown"
+          },
+          "submittedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "category": {
+            "enum": [
+              "Family",
+              "Protection",
+              "Health",
+              "Provision",
+              "Ministry",
+              "Education",
+              "Business",
+              "Marriage",
+              "Children",
+              "Travel",
+              "Spiritual Growth",
+              "Thanksgiving",
+              "Other"
+            ]
+          },
+          "sourceUrl": {
+            "type": "string",
+            "description": "Optional https URL to original source"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Editorial comments, not original wording"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "family",
+              "approved-public"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
