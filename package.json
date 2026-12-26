@@ -1,7 +1,7 @@
 {
   "name": "fat-family-altar-of-testimonies",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Private-first family testimony archive that runs in the browser",
   "scripts": {

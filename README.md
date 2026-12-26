@@ -4,11 +4,20 @@
 
 FAT is a **private-first family testimony archive** designed to preserve the original words, dates, people and sources of the Nathaniel family's accounts across generations.
 
-## Current release: v0.3 (local-first)
+## Current release: v0.4 (local-first)
 
-The website is only the app. It holds no testimonies. Each person opens the family file on their own phone or computer, where it is locked with their passphrase and never uploaded.
+The website is the app and, once there is one, a single locked family file. A relative types the six-word family phrase and reads, with nothing to download or set up. Nobody without the words can read anything in it. Anyone can also keep a personal archive, locked with their own passphrase and never uploaded.
 
-**Using it**
+**Sharing with the family**
+
+1. On the site, tap **Make family file** and pick the private archive file. If you keep your own archive on the site, unlock it first and that is used.
+2. Write the six words on paper, type them back, and tap **Lock and download**.
+3. Put `family.locked.json` in `shared/`, run `npm test`, push, and publish. Never put any other family file here.
+4. Give the words to family by voice or on paper.
+
+To add testimonies later, make a new file. It gets new words. See `SECURITY.md` for what a leaked phrase means.
+
+**Keeping your own archive**
 
 1. Open the site and tap **Unlock / Create vault**. Choose a passphrase of 12 characters or more and type it twice.
 2. Tap **Import** and pick the family file, either the private JSON archive or an encrypted backup.
@@ -17,7 +26,7 @@ The website is only the app. It holds no testimonies. Each person opens the fami
 
 **What it does**
 
-- Locks the archive with AES-256-GCM under a passphrase-derived key (PBKDF2 SHA-256, 310,000 iterations, random salt and nonce).
+- Locks the archive with AES-256-GCM under a passphrase-derived key (PBKDF2 SHA-256, 600,000 rounds, 1,000,000 for the family file, random salt and nonce).
 - Keeps the event date apart from the date documented. A date can be a day, a month or a year, and is never filled in.
 - Keeps the author's wording as entered, with editorial notes and dated follow-ups held separately.
 - Skips records it already has, joins follow-ups made on another device, and stops an import whose wording conflicts with what is saved.
@@ -27,11 +36,13 @@ The website is only the app. It holds no testimonies. Each person opens the fami
 
 `npm test` checks that no family records are in the repository, then runs the tests. `npm run build` makes `_site/`, which is the only thing published. To publish, open **Actions**, then **Publish to GitHub Pages**, then **Run workflow**. The published page carries a content policy that stops it contacting any server, and asks search engines not to list it.
 
+The words come from the [EFF large word list](https://www.eff.org/dice) (CC BY 3.0 US), cut to common words of three to six letters.
+
 ## Limits you must understand
 
 This is a **working personal-device prototype**, NOT a hosted family application. There is no server account system, authenticated sharing, password recovery, team collaboration, Google Drive/Gmail sync, media upload, or independent security audit. Data is encrypted in browser localStorage and is subject to browser storage limits (often only a few megabytes). Losing the passphrase or browser data may permanently lose entries. Export encrypted backups frequently and verify that you can restore one.
 
-Do **not** deploy real testimonies publicly, commit Gmail messages, or copy identifiable children’s medical stories to this repository, and do not assume an encrypted local prototype provides secure multi-user permissions. If running a website version, use HTTPS and trusted devices.
+Do **not** deploy unlocked testimonies, commit Gmail messages, or copy identifiable children’s medical stories to this repository, and do not assume an encrypted local prototype provides secure multi-user permissions. If running a website version, use HTTPS and trusted devices.
 
 ## JSON import (fictional example)
 
