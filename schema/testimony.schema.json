@@ -44,11 +44,11 @@
           },
           "eventDate": {
             "type": "string",
-            "description": "ISO YYYY-MM-DD or empty for unknown"
+            "description": "YYYY-MM-DD, YYYY-MM or YYYY, only as exact as the source; empty for unknown"
           },
           "submittedDate": {
             "type": "string",
-            "format": "date"
+            "description": "When it was written down: YYYY-MM-DD, YYYY-MM or YYYY, only as exact as the source"
           },
           "category": {
             "enum": [

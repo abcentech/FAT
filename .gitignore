@@ -10,3 +10,5 @@ secrets/
 *.pem
 *.key
 .DS_Store
+_site/
+FAT-encrypted-*

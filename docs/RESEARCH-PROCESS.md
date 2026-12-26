@@ -27,12 +27,7 @@ The objective is an accurate, private, searchable **event-level** catalog, not a
 ## Audit and reporting
 Report separately: Gmail messages searched, messages individually read, source attachments successfully read, firsthand-account emails, unique proposed events, reviewed events, and shareable events. Do **not** conflate these units.
 
-## Known investigation milestones (8 Nov 2026)
-- Earliest available Gmail message found: 15 Jan 2008 (not definitive account creation date).
-- The original Family Altar of Testimonies compilation includes January–April 2010. 2010 is **confirmed as an active period**, not necessarily founding year.
-- The previous private Gmail/Drive investigation screened 2,419 unique messages from two targeted Gmail query families: Daddy-address messages and testimony-subject messages. This was not a full mailbox audit.
-- 458 potential hidden testimony references were flagged by heuristic screening of Daddy's correspondence. These are **unverified leads**.
-- The private event-level sheet contained 32 proposed records at the last checked milestone; not every event had been fully verified.
-- A retrospective 2014 account indicates an event in 2007; the original is a 2014 email, not a 2007 email.
+## Search notes
+Progress notes on the family mailbox search are kept with the private archive, not here.
 
 Do not add individual family members’ historical statements or private source URLs in this repository.

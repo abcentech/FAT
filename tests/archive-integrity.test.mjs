@@ -9,7 +9,7 @@ const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, "FAT embedded JavaScript is present");
 assert.doesNotThrow(() => new Function(script), "FAT JavaScript must parse");
 
-const start = script.indexOf("const $=id=>");
+const start = script.indexOf("const CATEGORIES=");
 const end = script.indexOf("function notice(s)");
 assert.ok(start >= 0 && end > start);
 const context = createContext({ crypto: webcrypto, TextEncoder, TextDecoder, URL, Date, Intl, btoa, atob });
@@ -78,4 +78,23 @@ test("unknown event dates do not fabricate an event year", () => {
   // Fallback is for chronology only and must not rewrite the historical event date.
   assert.equal(yearOf(unknown), "2010");
   assert.equal(unknown.eventDate, "");
+});
+
+test("month-only and year-only dates are kept as written and never filled in", () => {
+  const month = clean({ ...record, eventDate: "2020-01", eventDateText: "", submittedDate: "2020" });
+  assert.equal(month.eventDate, "2020-01");
+  assert.equal(month.submittedDate, "2020");
+  assert.equal(dateLabel(month), "January 2020");
+  assert.equal(yearOf(month), "2020");
+  assert.throws(() => clean({ ...record, eventDate: "2020-13" }), /Invalid calendar date/);
+  assert.throws(() => clean({ ...record, submittedDate: "" }), /Invalid calendar date/);
+});
+
+test("a follow-up from another device joins the record instead of blocking the import", () => {
+  const theirs = clean({ ...record, followups: [{ id: "F1", date: "2016-05", author: "Fictional relative", text: "Still thankful" }] });
+  const result = mergeIncoming([record], [theirs]);
+  assert.equal(result.next.length, 1);
+  assert.equal(result.next[0].originalText, record.originalText);
+  assert.equal(result.next[0].followups[0].text, "Still thankful");
+  assert.equal(mergeIncoming(result.next, [record]).next[0].followups.length, 1);
 });

@@ -4,25 +4,34 @@
 
 FAT is a **private-first family testimony archive** designed to preserve the original words, dates, people and sources of the Nathaniel family's accounts across generations.
 
-## Current release — v0.2 (local-first MVP)
+## Current release: v0.3 (local-first)
 
-**Try it:** open `index.html` in a modern browser (Web Crypto may require a secure context; for maximum compatibility run `python3 -m http.server 8080` and open http://localhost:8080). The application does not load user testimony data from GitHub.
+The website is only the app. It holds no testimonies. Each person opens the family file on their own phone or computer, where it is locked with their passphrase and never uploaded.
 
-Included features:
-- Create and unlock a local AES-256-GCM encrypted vault using a passphrase-derived key (PBKDF2 SHA-256, 310,000 iterations, random salt and nonce).
-- Save new testimonies automatically into an encrypted browser-local vault.
-- Search original wording, title, testifier and notes; filter by event/submission year, person and category.
-- Keep event date separate from **date documented**; unknown event date stays unknown.
-- Preserve author wording as entered, with separate editorial notes and an optional HTTPS provenance link.
-- Import `FAT-Archive-v1` JSON from private storage, skipping duplicate stable IDs.
-- Export **encrypted** backups and **restore** an encrypted backup with its original passphrase, without uploading to any server.
-- Responsive layout and accessible native inputs/dialogs.
+**Using it**
+
+1. Open the site and tap **Unlock / Create vault**. Choose a passphrase of 12 characters or more and type it twice.
+2. Tap **Import** and pick the family file, either the private JSON archive or an encrypted backup.
+3. Search by word, year, testifier or category, and read each testimony in its original words.
+4. Tap **Encrypted backup** after adding anything. That file is the safest one to pass to family: it opens only with its passphrase, so send the passphrase another way.
+
+**What it does**
+
+- Locks the archive with AES-256-GCM under a passphrase-derived key (PBKDF2 SHA-256, 310,000 iterations, random salt and nonce).
+- Keeps the event date apart from the date documented. A date can be a day, a month or a year, and is never filled in.
+- Keeps the author's wording as entered, with editorial notes and dated follow-ups held separately.
+- Skips records it already has, joins follow-ups made on another device, and stops an import whose wording conflicts with what is saved.
+- Keeps two open tabs from overwriting each other.
+
+## Publishing
+
+`npm test` checks that no family records are in the repository, then runs the tests. `npm run build` makes `_site/`, which is the only thing published. To publish, open **Actions**, then **Publish to GitHub Pages**, then **Run workflow**. The published page carries a content policy that stops it contacting any server, and asks search engines not to list it.
 
 ## Limits you must understand
 
 This is a **working personal-device prototype**, NOT a hosted family application. There is no server account system, authenticated sharing, password recovery, team collaboration, Google Drive/Gmail sync, media upload, or independent security audit. Data is encrypted in browser localStorage and is subject to browser storage limits (often only a few megabytes). Losing the passphrase or browser data may permanently lose entries. Export encrypted backups frequently and verify that you can restore one.
 
-Do **not** deploy real testimonies publicly, commit Gmail messages, copy identifiable children’s medical stories to this repository, or assume an encrypted local prototype provides secure multi-user permissions. If running a website version, use HTTPS and trusted devices.
+Do **not** deploy real testimonies publicly, commit Gmail messages, or copy identifiable children’s medical stories to this repository, and do not assume an encrypted local prototype provides secure multi-user permissions. If running a website version, use HTTPS and trusted devices.
 
 ## JSON import (fictional example)
 

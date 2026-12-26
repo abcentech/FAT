@@ -1,0 +1,13 @@
+{
+  "name": "fat-family-altar-of-testimonies",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "description": "Private-first family testimony archive that runs in the browser",
+  "scripts": {
+    "test": "node scripts/check-private.mjs && node --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "license": "UNLICENSED"
+}

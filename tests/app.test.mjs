@@ -9,7 +9,7 @@ const match=html.match(/<script type="module">([\s\S]*?)<\/script>/);
 assert.ok(match,'Embedded application script must exist');
 const app=match[1];
 assert.doesNotThrow(()=>new Function(app));
-const a=app.indexOf('const $=id=>'), b=app.indexOf('async function save()');
+const a=app.indexOf('const CATEGORIES='), b=app.indexOf('async function save(');
 assert.ok(a>=0&&b>a,'Expected app core boundaries');
 const context=createContext({crypto:webcrypto,TextEncoder,TextDecoder,URL,Date,Intl,btoa,atob});
 runInContext(app.slice(a,b)+'\n globalThis.fatTest={validDate,lagosToday,clean,derive,seal,openEnvelope};',context);
