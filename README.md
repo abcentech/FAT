@@ -4,7 +4,7 @@
 
 FAT is a **private-first family testimony archive** designed to preserve the original words, dates, people and sources of the Nathaniel family's accounts across generations.
 
-## Current release: v0.4 (local-first)
+## Current release: v0.5 (local-first)
 
 The website is the app and, once there is one, a single locked family file. A relative types the six-word family phrase and reads, with nothing to download or set up. Nobody without the words can read anything in it. Anyone can also keep a personal archive, locked with their own passphrase and never uploaded.
 
@@ -15,7 +15,11 @@ The website is the app and, once there is one, a single locked family file. A re
 3. Put `family.locked.json` in `shared/`, run `npm test`, push, and publish. Never put any other family file here.
 4. Give the words to family by voice or on paper.
 
-To add testimonies later, make a new file. It gets new words. See `SECURITY.md` for what a leaked phrase means.
+To add testimonies later, tap **My own archive**, then **Make family file**, and pick the updated private file. Type the same six words, so the family has nothing new to learn, or choose new ones. See `SECURITY.md` for what a leaked phrase means.
+
+**Choosing a person**
+
+Once open, the page lists everyone and how many testimonies each has. Tap a name to read theirs. The private file can carry a `people` list that joins spellings of one name, groups the family and links records written by several people (see the schema). It travels inside the lock. Without it, each name as written is its own entry.
 
 **Keeping your own archive**
 

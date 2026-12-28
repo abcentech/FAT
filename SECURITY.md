@@ -16,6 +16,6 @@
 
 - The page itself picks six words at random from 2,785 simple ones, using the browser's secure random source, and accepts no other phrase for this file. That is about 68 bits, behind 1,000,000 rounds of PBKDF2 with a fresh salt.
 - The phrase is shown once, on the device that makes the file. It is never saved or sent. Nobody can recover it.
-- Anyone can download the locked file and keep it for ever. A phrase that leaks cannot be taken back: a new file gets new words, but the old one stays in the history and still opens with the old words.
+- Anyone can download the locked file and keep it for ever. A phrase that leaks cannot be taken back: choose new words for the next file, but the old one stays in the history and still opens with the old words. The page lets a new file reuse words only after they have opened the file that is live.
 - Only the lock's own fields are readable. The size is rounded up to 64 KB, so it gives no exact count.
 - Anyone who has the words can read and copy everything. There are no separate accounts or per-person permissions.

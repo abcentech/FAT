@@ -9,8 +9,8 @@ import {sitePage} from '../scripts/build.mjs';
 const script = readFileSync('index.html', 'utf8').match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const words = readFileSync('words/simple-words.txt', 'utf8').trim().split('\n');
 const context = createContext({crypto: webcrypto, TextEncoder, TextDecoder, URL, Date, Intl, btoa, atob});
-runInContext(script.slice(script.indexOf('const CATEGORIES='), script.indexOf('async function save(')) + '\nglobalThis.f={clean,pickWords,tidyPhrase,phraseProblem,sealFamily,openFamily,seal,derive,openEnvelope};', context);
-const {clean, pickWords, tidyPhrase, phraseProblem, sealFamily, openFamily, seal, derive, openEnvelope} = context.f;
+runInContext(script.slice(script.indexOf('const CATEGORIES='), script.indexOf('async function save(')) + '\nglobalThis.f={clean,pickWords,tidyPhrase,phraseProblem,sealFamily,openFamily,seal,derive,openEnvelope,cleanPeople,peopleIn};', context);
+const {clean, pickWords, tidyPhrase, phraseProblem, sealFamily, openFamily, seal, derive, openEnvelope, cleanPeople, peopleIn} = context.f;
 const record = clean({id: 'FAT-SAMPLE-9', title: 'Fictional title', author: 'Fictional Person', originalText: 'Fictional words, kept exactly.\nSecond line.', eventDate: '2020-01', submittedDate: '2020', category: 'Family', sourceUrl: 'https://mail.example.com/x', sourceMessageIds: ['fictional-id'], media: []});
 const phrase = pickWords(words);
 const locked = await sealFamily([record], phrase, words);
@@ -29,14 +29,14 @@ test('a short or home-made phrase cannot lock the family file', async () => {
   for (const bad of ['', 'family', 'one two three', 'god is good all the time', phrase + ' extra', '1234567890123']) await assert.rejects(sealFamily([record], bad, words));
 });
 test('the phrase opens it with capitals and extra spaces, and nothing else does', async () => {
-  const [got] = await openFamily(locked, '  ' + phrase.toUpperCase().split(' ').join('   ') + ' ');
+  const {items: [got]} = await openFamily(locked, '  ' + phrase.toUpperCase().split(' ').join('   ') + ' ');
   assert.equal(got.originalText, record.originalText);
   assert.equal(got.eventDate, '2020-01');
   await assert.rejects(openFamily(locked, pickWords(words)));
   await assert.rejects(openFamily(locked, phrase.split(' ').reverse().join(' ')));
 });
 test('mailbox links and message numbers are left out of the family file', async () => {
-  const [got] = await openFamily(locked, phrase);
+  const {items: [got]} = await openFamily(locked, phrase);
   assert.equal(got.sourceUrl, '');
   assert.equal(got.sourceMessageIds.length, 0);
 });
@@ -71,4 +71,27 @@ test('archives and backups made before the stronger lock still open', async () =
   const old = await seal({testimonies: [record]}, await derive('own passphrase here', s, 310000), s, 310000);
   assert.equal(JSON.parse(old).iterations, 310000);
   assert.equal((await openEnvelope(old, 'own passphrase here')).items.length, 1);
+});
+
+const rec = (id, author) => clean({...record, id, author});
+const list = [{name: 'Ada Sample', also: 'Ada Example', group: 'Sisters', aka: ['Ada Example', 'A. Sample'], with: ['J1']}, {name: 'Ben Sample', group: 'Brothers', aka: [], with: ['J1', 'NOT-THERE']}, {name: 'Nobody Yet', group: 'Brothers'}];
+test('spellings of one person are joined, and nobody is left out', () => {
+  const items = [rec('1', 'Ada Sample'), rec('2', 'Ada Example'), rec('3', 'Ben Sample'), rec('4', 'Cy Unlisted'), rec('J1', 'Several people')];
+  const people = peopleIn(items, cleanPeople(list));
+  assert.deepEqual(Array.from(people, p => p.name + ' ' + p.count), ['Ada Sample 3', 'Ben Sample 2', 'Cy Unlisted 1', 'Several people 1']);
+  assert.ok(items.every(x => people.some(p => p.mine(x))));
+  assert.equal(items[1].author, 'Ada Example', 'the name as written stays');
+});
+test('a file with no people list still gives one entry for each name', () => {
+  const people = peopleIn([rec('1', 'Ben Sample'), rec('2', 'Ada Sample'), rec('3', 'Ben Sample')], []);
+  assert.deepEqual(Array.from(people, p => p.name + ' ' + p.count + p.group), ['Ada Sample 1', 'Ben Sample 2']);
+});
+test('the people list travels inside the lock and a damaged one is harmless', async () => {
+  const file = await sealFamily([record], phrase, words, cleanPeople(list));
+  assert.deepEqual(lockedProblems(file), []);
+  assert.ok(!file.includes('Ada Sample'));
+  assert.equal((await openFamily(file, phrase)).people[0].aka[1], 'A. Sample');
+  assert.equal((await openFamily(locked, phrase)).people.length, 0);
+  for (const odd of [undefined, 'x', {}, [null, 4, {name: ''}, {name: 7}]]) assert.equal(cleanPeople(odd).length, 0);
+  assert.ok(problems('docs/people.md', JSON.stringify({people: list})).length);
 });

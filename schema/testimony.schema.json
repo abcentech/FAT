@@ -84,6 +84,46 @@
           }
         }
       }
+    },
+    "people": {
+      "type": "array",
+      "maxItems": 500,
+      "description": "Optional. Who is who, for choosing a person. It belongs only in the private or locked file, never in this repository.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name shown on the page"
+          },
+          "also": {
+            "type": "string",
+            "description": "Second line under the name"
+          },
+          "group": {
+            "type": "string",
+            "description": "Heading to show the person under"
+          },
+          "aka": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other spellings of this person in the author field. The author field itself is never changed"
+          },
+          "with": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of records written by several people that include this person"
+          }
+        }
+      }
     }
   }
 }

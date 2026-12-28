@@ -37,7 +37,7 @@ export function problems(path, text) {
   if (/\.(docx?|xlsx?|pdf|csv|eml|mbox|jpe?g|png|heic|mp3|m4a|mp4|wav|zip)$/i.test(path)) found.push('document, photo or recording');
   if (!/(^|\/)\.gitignore$|\.(html|mjs|md|json|yml)$/.test(path) && path !== 'words/simple-words.txt') found.push('a kind of file this site does not use');
   const flat = text.replace(/\0/g, '').replace(/\\+"/g, '"');
-  if (!SAMPLES.test(path) && /"(originalText|testimonies)"\s*:\s*["[]/.test(flat)) found.push('testimony records');
+  if (!SAMPLES.test(path) && /"(originalText|testimonies|people|aka)"\s*:\s*["[]/.test(flat)) found.push('testimony records');
   if (!SAMPLES.test(path) && /"ciphertext"\s*:/.test(flat)) found.push('locked file in the wrong place');
   if (/[\w.+-]+@(?!example\.)[\w-]+\.[a-z]{2,}/i.test(text)) found.push('email address');
   if (/(docs|drive)\.google\.com\/(?!\.\.\.)[\w-]|mail\.google\.com/i.test(text)) found.push('family Drive or Gmail link');
