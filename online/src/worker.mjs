@@ -116,10 +116,14 @@ async function answer(request, env) {
   if (route === 'POST /code') {
     const email = tidyEmail((await body(request)).email) || refuse(400, 'Check the email address.');
     // An uninvited email gets the same answers, so the page does not say who is on the list.
-    await attempts(db, email, 'ask', LIMITS.asks, 30, 'Several codes were asked for already. Use the newest one, or wait half an hour.');
+    await attempts(db, email, 'sent', LIMITS.asks, 30, 'Several codes were asked for already. Use the newest one, or wait half an hour.');
     if (await memberFor(db, env, email)) {
       const sent = await codes(env, 'signup-in', {loginId: email});
-      if (!sent.ok) refuse(502, `The code could not be sent. Try again in a few minutes. (${why(sent)})`);
+      if (!sent.ok) {
+        // No email went out, so this doesn't use up one of their codes.
+        await db.prepare("DELETE FROM attempts WHERE rowid = (SELECT MAX(rowid) FROM attempts WHERE email = ? AND kind = 'sent')").bind(email).run();
+        refuse(502, `The code could not be sent. Try again in a few minutes. (${why(sent)})`);
+      }
     }
     return {sent: true};
   }

@@ -163,7 +163,7 @@ test('a testimony removed while a phone is still downloading does not stay on it
 
 test('when the code service refuses, the answer gives its number and nothing else', async () => {
   const usual = globalThis.fetch; globalThis.fetch = async () => Response.json({errorCode: 'E061301', errorDescription: 'not for owner@example.com'}, {status: 400});
-  try { const svc = accountService(at, (url, o) => worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: memoryD1()})); await assert.rejects(svc.askCode(OWNER), err => err.status === 502 && /\(400 E061301\)$/.test(err.message) && !err.message.includes('@')); }
+  try { const svc = accountService(at, (url, o) => worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: memoryD1()})); for (let i = 0; i < 7; i++) await assert.rejects(svc.askCode(OWNER), err => err.status === 502 && /\(400 E061301\)$/.test(err.message) && !err.message.includes('@')); }
   finally { globalThis.fetch = usual; }
 });
 
