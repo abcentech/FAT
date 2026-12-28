@@ -297,7 +297,7 @@ async function reveal(next) {
     $('gate').classList.add('leaving'); scene?.release(); await wait(320); if (mine !== turn) return;
     await welcome(next); if (mine !== turn) return;
   }
-  tree?.stop(); show('family'); scrollTo(0, 0); present(next, {fresh: true}); measure();
+  tree?.stop(); show('family'); scrollTo(0, 0); present(next.kind === 'account' ? accountView() : next, {fresh: true}); measure();
 }
 /** The tree grows across the whole screen and every name in the family comes to light in its branches. */
 async function welcome(next) {
@@ -431,7 +431,7 @@ async function comeBack() {
   gateForms('opening'); scene?.working(true);
   const kept = await db?.snapshot.load().catch(() => null);
   if (mine !== turn) return;
-  if (kept?.me?.email === had.email) { Object.assign(account, {me: {...kept.me, people: core.cleanPeople(kept.me.people)}, last: kept.last, rows: new Map(kept.rows.map(x => [x.record.id, x]))}); gateMode = 'mail'; await wait(scene ? 700 : 0); if (mine === turn) await openAccount(); syncQuietly(); return; }
+  if (kept?.me?.email === had.email) { Object.assign(account, {me: {...kept.me, people: core.cleanPeople(kept.me.people)}, last: kept.last, rows: new Map(kept.rows.map(x => [x.record.id, x]))}); gateMode = 'mail'; await wait(scene ? 700 : 0); if (mine !== turn) return; const opening = openAccount(); syncQuietly(); await opening; return; }
   try { const [me, news] = await Promise.all([account.api.me(), account.api.news()]); if (mine !== turn) return; account.me = me; take(news); saveSnapshot(); gateMode = 'mail'; await openAccount(); }
   catch (err) { if (mine !== turn) return; if (err.status === 401) keep.set(null); scene?.working(false); gateForms('mail'); placeOrb(); err.status === 401 ? notice('Please sign in again.') : say(err); }
 }
