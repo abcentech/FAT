@@ -1,28 +1,39 @@
-/** Makes _site/, the only thing GitHub Pages serves: the app page and a robots.txt, nothing else from the repository. */
+/** Makes _site/, the only thing GitHub Pages serves. It copies named files only, so nothing else in the repository is published. */
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {dirname, join} from 'node:path';
 import {FAMILY_FILE, lockedProblems} from './check-private.mjs';
 
 const read = path => readFileSync(path, 'utf8');
+export const ASSETS = ['app.css', 'icon.svg', 'fonts/fraunces.woff2', 'src/app.mjs', 'src/core.mjs', 'src/db.mjs', 'src/scene.mjs'];
+/** Only this site's own files may run, and the page may not contact any server. */
+export const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'";
+const hash = (...parts) => { const h = createHash('sha256'); for (const p of parts) h.update(p); return h.digest('hex').slice(0, 16); };
 
-/** Puts in the phrase words and, once there is one, the locked family file. Neither can run as code. */
-export function sitePage({html = read('index.html'), words = read('words/simple-words.txt'), family = existsSync(FAMILY_FILE) ? read(FAMILY_FILE) : ''} = {}) {
+/** Returns every published file as path → contents. */
+export function siteFiles({words = read('words/simple-words.txt'), family = existsSync(FAMILY_FILE) ? read(FAMILY_FILE).trim() : ''} = {}) {
   if (!/^([a-z]+\n)+$/.test(words)) throw Error('The word list holds something other than words.');
-  if (family && lockedProblems(family).length) throw Error('The family file is not safely locked: ' + lockedProblems(family).join(', '));
-  const data = `<script type="text/plain" id="phraseWords">${words}</script>` + (family ? `<script type="application/json" id="familyFile">${family.trim()}</script>` : '');
-  const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-  const hash = createHash('sha256').update(script).digest('base64');
-  // Only this exact script may run, and the page may not contact any server.
-  const policy = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'`;
-  return html.replace('<!--site-data-->', () => data)
-    .replace('<meta charset="utf-8">', () => `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">`);
+  const problems = family ? lockedProblems(family) : [];
+  if (problems.length) throw Error('The family file is not safely locked: ' + problems.join(', '));
+  const files = {}, version = family ? hash(family) : '';
+  // Files sit in a folder named after their contents, so a phone never mixes an old page with new code.
+  const folder = 'a/' + hash(...ASSETS.map(p => readFileSync(p)), version);
+  for (const path of ASSETS) files[`${folder}/${path}`] = readFileSync(path);
+  if (family) files[`${folder}/src/family.mjs`] = `export default ${JSON.stringify(family)};\n`;
+  let page = read('index.html').replace(/(href|src)="(app\.css|icon\.svg|fonts\/[\w.]+|src\/[\w.]+)"/g, (_, a, p) => `${a}="${folder}/${p}"`);
+  page = page.replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${POLICY}">`)
+    .replace('<!--site-data-->', () => `<script type="application/json" id="site">${JSON.stringify({family: version})}</script>\n<script type="text/plain" id="phraseWords">${words}</script>`);
+  files['index.html'] = page;
+  files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
+  return files;
+}
+export function writeSite(files, to = '_site') {
+  rmSync(to, {recursive: true, force: true});
+  for (const [path, data] of Object.entries(files)) { mkdirSync(dirname(join(to, path)), {recursive: true}); writeFileSync(join(to, path), data); }
 }
 
 if (process.argv[1]?.endsWith('build.mjs')) {
-  const page = sitePage();
-  rmSync('_site', {recursive: true, force: true});
-  mkdirSync('_site');
-  writeFileSync('_site/index.html', page);
-  writeFileSync('_site/robots.txt', 'User-agent: *\nDisallow: /\n');
-  console.log('Built _site/' + (page.includes('id="familyFile"') ? ' with the locked family file' : ' with no family file'));
+  const files = siteFiles();
+  writeSite(files);
+  console.log(`Built _site/ ${Object.keys(files).some(p => p.endsWith('family.mjs')) ? 'with the locked family file' : 'with no family file'}`);
 }

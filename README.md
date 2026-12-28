@@ -4,13 +4,18 @@
 
 FAT is a **private-first family testimony archive** designed to preserve the original words, dates, people and sources of the Nathaniel family's accounts across generations.
 
-## Current release: v0.5 (local-first)
+## Current release: v1.0
 
-The website is the app and, once there is one, a single locked family file. A relative types the six-word family phrase and reads, with nothing to download or set up. Nobody without the words can read anything in it. Anyone can also keep a personal archive, locked with their own passphrase and never uploaded.
+The site opens on a large soap bubble. A relative types the six-word family phrase, the bubble bursts, and everyone in the family floats out as a bubble of their own. Tap one to read that person's testimonies. Nobody without the words can read anything. Anyone can also keep a personal archive, locked with their own passphrase and never uploaded.
+
+- `src/scene.mjs` draws the sky and the bubbles in 3D with WebGL2. There is no library, and it lowers its own resolution on slower phones.
+- Phones set to reduce motion, or that can't draw 3D, get a calm version with the same people and the same pages.
+- `src/db.mjs` keeps a locked copy in a database on each device, so later visits download nothing. See [docs/DATABASE.md](docs/DATABASE.md).
+- `src/core.mjs` holds the rules for records, dates, people, search and locking. `src/app.mjs` runs the page.
 
 **Sharing with the family**
 
-1. On the site, tap **Make family file** and pick the private archive file. If you keep your own archive on the site, unlock it first and that is used.
+1. On the site, open **My own archive** (or **Menu**), tap **Make family file** and pick the private archive file. If your own archive is open, that is used.
 2. Write the six words on paper, type them back, and tap **Lock and download**.
 3. Put `family.locked.json` in `shared/`, run `npm test`, push, and publish. Never put any other family file here.
 4. Give the words to family by voice or on paper.
@@ -19,14 +24,14 @@ To add testimonies later, tap **My own archive**, then **Make family file**, and
 
 **Choosing a person**
 
-Once open, the page lists everyone and how many testimonies each has. Tap a name to read theirs. The private file can carry a `people` list that joins spellings of one name, groups the family and links records written by several people (see the schema). It travels inside the lock. Without it, each name as written is its own entry.
+Once open, each person is a bubble with their name and how many testimonies they have. The private file can carry a `people` list that joins spellings of one name, groups the family and links records written by several people (see the schema). It travels inside the lock. Without it, each name as written is its own entry.
 
 **Keeping your own archive**
 
-1. Open the site and tap **Unlock / Create vault**. Choose a passphrase of 12 characters or more and type it twice.
-2. Tap **Import** and pick the family file, either the private JSON archive or an encrypted backup.
-3. Search by word, year, testifier or category, and read each testimony in its original words.
-4. Tap **Encrypted backup** after adding anything. That file is the safest one to pass to family: it opens only with its passphrase, so send the passphrase another way.
+1. Open the site and tap **My own archive**. Choose a passphrase of 12 characters or more and type it twice.
+2. Tap **Menu**, then **Import a file**, and pick a private JSON archive or a backup. Or record a testimony.
+3. Tap a person, then search by word, year or category, and read each testimony in its original words.
+4. Tap **Save a backup** after adding anything. It opens only with its passphrase, so send the passphrase another way.
 
 **What it does**
 
@@ -40,11 +45,13 @@ Once open, the page lists everyone and how many testimonies each has. Tap a name
 
 `npm test` checks that no family records are in the repository, then runs the tests. `npm run build` makes `_site/`, which is the only thing published. To publish, open **Actions**, then **Publish to GitHub Pages**, then **Run workflow**. The published page carries a content policy that stops it contacting any server, and asks search engines not to list it.
 
+**Going back to the page before this one:** it is commit `d7c32e6` in this history. Check it out on a new branch, copy the newest `shared/family.locked.json` onto it, push it to `main` and publish. Both versions open the same family file with the same words, and both can read each other's backups.
+
 The words come from the [EFF large word list](https://www.eff.org/dice) (CC BY 3.0 US), cut to common words of three to six letters.
 
 ## Limits you must understand
 
-This is a **working personal-device prototype**, NOT a hosted family application. There is no server account system, authenticated sharing, password recovery, team collaboration, Google Drive/Gmail sync, media upload, or independent security audit. Data is encrypted in browser localStorage and is subject to browser storage limits (often only a few megabytes). Losing the passphrase or browser data may permanently lose entries. Export encrypted backups frequently and verify that you can restore one.
+This is a **working personal-device prototype**, NOT a hosted family application. There is no server account system, authenticated sharing, password recovery, team collaboration, Google Drive/Gmail sync, media upload, or independent security audit. Data is encrypted in the browser's database on each device. Losing the passphrase or browser data may permanently lose entries. Export encrypted backups frequently and verify that you can restore one.
 
 Do **not** deploy unlocked testimonies, commit Gmail messages, or copy identifiable children’s medical stories to this repository, and do not assume an encrypted local prototype provides secure multi-user permissions. If running a website version, use HTTPS and trusted devices.
 
@@ -96,9 +103,11 @@ The `id` should be stable across imports; do not silently merge records merely b
 This repository is deliberately dependency-free at this stage. Local server:
 
 ```sh
-python3 -m http.server 8080
+npm test
+npm run build
+npm run serve
 ```
 
-The current app is in `index.html`. See `SECURITY.md`, `schema/testimony.schema.json`, and `docs/RESEARCH-PROCESS.md`.
+See `SECURITY.md`, `schema/testimony.schema.json`, and `docs/RESEARCH-PROCESS.md`.
 
 **License:** UNLICENSED, private family development. Do not publish private archival material.

@@ -35,7 +35,7 @@ export function problems(path, text) {
   const found = [];
   if (/^FAT_PRIVATE|^FAT-(archive|encrypted)-/i.test(basename(path))) found.push('private archive file name');
   if (/\.(docx?|xlsx?|pdf|csv|eml|mbox|jpe?g|png|heic|mp3|m4a|mp4|wav|zip)$/i.test(path)) found.push('document, photo or recording');
-  if (!/(^|\/)\.gitignore$|\.(html|mjs|md|json|yml)$/.test(path) && path !== 'words/simple-words.txt') found.push('a kind of file this site does not use');
+  if (!/(^|\/)\.gitignore$|\.(html|css|mjs|md|json|yml)$/.test(path) && !['words/simple-words.txt', 'icon.svg', 'fonts/fraunces.woff2'].includes(path)) found.push('a kind of file this site does not use');
   const flat = text.replace(/\0/g, '').replace(/\\+"/g, '"');
   if (!SAMPLES.test(path) && /"(originalText|testimonies|people|aka)"\s*:\s*["[]/.test(flat)) found.push('testimony records');
   if (!SAMPLES.test(path) && /"ciphertext"\s*:/.test(flat)) found.push('locked file in the wrong place');
