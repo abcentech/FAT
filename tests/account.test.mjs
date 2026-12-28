@@ -185,6 +185,20 @@ test('only an admin adds a picture, everyone signed in sees it, and nobody else 
   assert.deepEqual((await eve.photos(3)).rows, [['Zoe Sample', '']]);
 });
 
+test('the locked copy for the six words is swapped whole, by an admin only', async () => {
+  const db = memoryD1(), svc = accountService(at, (url, o) => worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: db})), text = n => '{"format":"FAT-Family-v1","x":"' + String(n).repeat(1900000) + '"}', key = c => c.repeat(32);
+  assert.deepEqual(await svc.locked(), {id: '', parts: 0});
+  await svc.askCode(OWNER); const {token} = await svc.signIn(OWNER, sent.get(OWNER)), boss = svc.with(token);
+  await boss.importAll([], people); await boss.putLocked(text(1), key('a')); assert.equal(await svc.lockedText(await svc.locked()), text(1));
+  // Half a new copy changes nothing.
+  await assert.rejects(accountService(at, async (url, o) => { if (o.body && JSON.parse(o.body).part === 1) throw Error('gone'); return worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: db}); }).with(token).putLocked(text(2), key('b')));
+  assert.equal((await svc.locked()).id, key('a'));
+  await boss.putLocked(text(3), key('c')); assert.equal(await svc.lockedText(await svc.locked()), text(3)); assert.equal(db.raw.prepare('SELECT COUNT(DISTINCT id) AS n FROM locked').get().n, 1);
+  await assert.rejects(boss.putLocked('{"testimonies":[]}', key('d')), refused(400));
+  await boss.invite('eve@example.com', 'Ada Sample', false); await svc.askCode('eve@example.com');
+  await assert.rejects(svc.with((await svc.signIn('eve@example.com', sent.get('eve@example.com'))).token).putLocked(text(4), key('e')), refused(403));
+});
+
 test('a testimony removed while a phone is still downloading does not stay on it', async () => {
   const pages = [{rows: [{id: 'a', ver: 1, record: rec(1, 'Ada Sample')}, {id: id(2), ver: 2, record: rec(2, 'Ada Sample')}], more: true}, {rows: [{id: id(2), ver: 3, record: null}], more: false}];
   const news = await accountService(at, async () => Response.json(pages.shift())).with('x').news();

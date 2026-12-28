@@ -40,7 +40,7 @@
     <div class="pill"><input id="phrase" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="200" required aria-describedby="phraseHelp"><button type="submit" id="phraseGo">Open</button></div>
     <p id="phraseHelp" class="help" aria-live="polite">Capitals and extra spaces don’t matter.</p>
   </form>
-  <button type="button" class="quiet" id="useWords" hidden>Open the older copy with the six words</button><button type="button" class="quiet" id="useMail" hidden>Use my email instead</button>
+  <button type="button" class="quiet" id="useWords" hidden>Use the six family words</button><button type="button" class="quiet" id="useMail" hidden>Use my email instead</button>
   <button type="button" class="quiet" data-open="tools" id="ownLink">My own archive</button>
 </section>
 
@@ -145,6 +145,7 @@
   <header><h2 id="adminTitle">Admin page</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
   <p id="needPeople" hidden>Start by bringing in your private file. It holds the testimonies and the family list.</p>
   <button type="button" class="row" data-act="private"><b>Bring in the private file</b><span>What is here already stays as it is</span></button>
+  <button type="button" class="row" data-act="wordsPage" id="wordsPage"><b>Update the six-words page</b><span>The same tree, testimonies and pictures as here</span></button>
   <section class="store"><h3>Who can sign in</h3><ul id="memberList" class="rows"></ul></section>
   <form id="inviteForm" autocomplete="off"><p id="whoAmI" hidden>First, say which person you are.</p><label>Email<input id="memberMail" type="email" autocapitalize="none" spellcheck="false" maxlength="200" required></label><label>Whose email is it?<select id="memberWho" required></select></label>
     <label class="tick"><input type="checkbox" id="memberAdmin"> Also an admin, who can change everything</label><button type="submit" class="solid">Let them sign in</button></form>

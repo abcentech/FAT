@@ -111,10 +111,13 @@ export async function openDatabase(idb = globalThis.indexedDB, name = NAME) {
     async clear() { const tx = db.transaction('shelves', 'readwrite'); tx.objectStore('shelves').delete('snapshot'); tx.objectStore('shelves').delete('snapshot-key'); await finished(tx); },
   };
 
+  /** The locked text of the copy for the six family words, kept just as it came. */
+  const sealed = {save: (id, text) => put({name: 'sealed', id, text}), load: () => info('sealed'), async clear() { const tx = db.transaction('shelves', 'readwrite'); tx.objectStore('shelves').delete('sealed'); await finished(tx); }};
+
   async function count(shelf) { return done(read('records').count(range(shelf))); }
 
   const channel = globalThis.BroadcastChannel ? new BroadcastChannel(name) : null;
   const announce = shelf => channel?.postMessage(shelf);
   const onChange = fn => { if (channel) channel.onmessage = e => fn(e.data); };
-  return {info, snapshot, open, replace, remove, count, onChange, close: () => { channel?.close(); db.close(); }};
+  return {info, snapshot, sealed, open, replace, remove, count, onChange, close: () => { channel?.close(); db.close(); }};
 }

@@ -193,8 +193,10 @@ export const wrongSecret = err => err?.name === 'OperationError';
 
 function readArchive(value) {
   if (!Array.isArray(value?.testimonies) || value.testimonies.length > MAX_RECORDS) throw Error('Invalid or oversized archive');
-  return {records: value.testimonies.map(clean), people: cleanPeople(value.people)};
+  return {records: value.testimonies.map(clean), people: cleanPeople(value.people), photos: cleanPhotos(value.photos)};
 }
+/** Pictures by name. Only plain JPEGs are let through. */
+export const cleanPhotos = list => (Array.isArray(list) ? list : []).filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(x[1])).slice(0, 500).map(([name, data]) => [name, data]);
 
 /** The personal backup file. The page before this one reads and writes the same format. */
 export async function sealBackup(records, people, key, salt, iterations) {
@@ -244,11 +246,11 @@ export function familyCopy(records) {
   const mailbox = url => /^https:\/\/mail\./i.test(url);
   return records.map(x => ({...x, sourceMessageIds: [], sourceUrl: mailbox(x.sourceUrl) ? '' : x.sourceUrl, media: x.media.filter(m => !mailbox(m.url))}));
 }
-export async function sealFamily(records, phrase, words, people = []) {
+export async function sealFamily(records, phrase, words, people = [], photos = []) {
   const problem = phraseProblem(phrase, words);
   if (problem) throw Error(problem);
   const salt = random(16), iv = random(12), key = await deriveKey(tidyPhrase(phrase), salt, FAMILY_ROUNDS);
-  const body = encoder.encode(JSON.stringify({testimonies: familyCopy(records), people}));
+  const body = encoder.encode(JSON.stringify({testimonies: familyCopy(records), people, ...(photos.length && {photos})}));
   // Spaces round the size up to 64 KB, so the file gives no exact count away.
   const padded = new Uint8Array(Math.ceil(body.length / 65536) * 65536).fill(32);
   padded.set(body);

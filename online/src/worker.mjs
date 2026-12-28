@@ -19,6 +19,7 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, ver INTEGER NOT NULL, author TEXT NOT NULL, data TEXT NOT NULL, by_email TEXT NOT NULL, at TEXT NOT NULL, gone INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS versions (id TEXT NOT NULL, ver INTEGER NOT NULL, data TEXT NOT NULL, by_email TEXT NOT NULL, at TEXT NOT NULL, gone INTEGER NOT NULL, PRIMARY KEY (id, ver))',
   'CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, ver INTEGER NOT NULL, data TEXT NOT NULL, by_email TEXT NOT NULL, at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS locked (id TEXT NOT NULL, part INTEGER NOT NULL, parts INTEGER NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, part))',
   'CREATE INDEX IF NOT EXISTS records_ver ON records (ver)',
   'CREATE INDEX IF NOT EXISTS attempts_email ON attempts (email, kind, at)',
 ];
@@ -145,6 +146,13 @@ async function answer(request, env) {
     return {token, me: describe(me, await peopleOf(db))};
   }
 
+  // The copy for the six family words. An admin's own browser locked it, so nobody can read it here without the words.
+  if (route === 'GET /locked') {
+    const id = url.searchParams.get('id'), part = parseInt(url.searchParams.get('part'), 10) || 0;
+    if (id) return {data: (await db.prepare('SELECT data FROM locked WHERE id = ? AND part = ?').bind(id, part).first())?.data ?? refuse(404, 'That copy was replaced. Try again.')};
+    return await db.prepare('SELECT id, parts FROM locked GROUP BY id HAVING COUNT(*) = parts ORDER BY MAX(at) DESC LIMIT 1').first() || {id: '', parts: 0};
+  }
+
   const me = await signedIn(request, db, env);
   if (route === 'DELETE /session') { await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(await hash(request.headers.get('Authorization').replace(/^Bearer /, ''))).run(); return {signedOut: true}; }
   if (route === 'GET /me') return describe(me, await peopleOf(db));
@@ -262,6 +270,15 @@ async function admin(request, db, env, route, url, me) {
     if (data && !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data)) refuse(400, 'That is not a picture this page can use.');
     await setPhoto(db, name, data, me.email);
     return {saved: name};
+  }
+  if (route === 'PUT /admin/locked') {
+    const {id, part, parts, data} = await body(request);
+    if (!/^[0-9a-f]{32}$/.test(id) || !Number.isInteger(part) || !Number.isInteger(parts) || part < 0 || part >= parts || parts > 16 || typeof data !== 'string' || !/^[A-Za-z0-9+/=":,{} -]+$/.test(data) || (part === 0 && !data.startsWith('{"format":"FAT-Family-v1"'))) refuse(400, 'Not understood.');
+    await db.prepare('INSERT OR REPLACE INTO locked (id, part, parts, data, at) VALUES (?, ?, ?, ?, ?)').bind(id, part, parts, data, Date.now()).run();
+    const {n} = await db.prepare('SELECT COUNT(*) AS n FROM locked WHERE id = ?').bind(id).first();
+    // Only a whole new copy takes the place of the one before it.
+    if (n === parts) await db.prepare('DELETE FROM locked WHERE id != ?').bind(id).run();
+    return {whole: n === parts};
   }
   if (route === 'PUT /admin/homes') {
     // Only the order changes. A home the list doesn't name keeps its place after the ones it does.

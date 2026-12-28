@@ -18,6 +18,9 @@ export function accountService(address, fetcher = (...a) => fetch(...a)) {
   return {
     askCode: email => call('/code', {method: 'POST', body: {email}}),
     async signIn(email, code) { const {token, me} = await call('/session', {method: 'POST', body: {email, code}}); return {token, me: about(me)}; },
+    /** The newest copy for the six family words: which one it is, and its locked text. */
+    locked: () => call('/locked'),
+    async lockedText({id, parts}) { let text = ''; for (let i = 0; i < parts; i++) text += (await call(`/locked?id=${id}&part=${i}`)).data; return text; },
     /** Everything this person may do, once signed in. */
     with(token) {
       const go = (path, options) => call(path, {...options, token});
@@ -45,6 +48,10 @@ export function accountService(address, fetcher = (...a) => fetch(...a)) {
             more = page.more && page.rows.length > 0;
           }
           return {rows: [...rows], last};
+        },
+        async putLocked(text, id) {
+          const size = 9e5, parts = Math.ceil(text.length / size);
+          for (let part = 0; part < parts; part++) await go('/admin/locked', {method: 'PUT', body: {id, part, parts, data: text.slice(part * size, (part + 1) * size)}});
         },
         setPhoto: (name, photo) => go('/admin/photo', {method: 'PUT', body: {name, photo}}),
         save: (record, base) => go(one(record.id), {method: 'PUT', body: {record, base}}),

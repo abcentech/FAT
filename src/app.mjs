@@ -288,9 +288,19 @@ function typed() {
 }
 $('phrase').addEventListener('input', typed);
 
+/** The copy that the owner locked on the admin page: the tree, the newest testimonies and the pictures. With no connection, the one kept here opens. */
+async function openNewest(secret) {
+  if (!service) return null;
+  const kept = await db?.sealed.load().catch(() => null), head = await Promise.race([service.locked().catch(() => null), wait(9000)]);
+  let text = kept?.text, id = kept?.id;
+  if (head?.id && head.id !== id) try { text = await service.lockedText(head); id = head.id; } catch { /* the kept copy, or the site's own file */ }
+  if (!text) return null;
+  try { const opened = await core.openFamily(text, secret); if (id !== kept?.id) db?.sealed.save(id, text).then(storeText, () => {}); return opened; }
+  catch { return null; /* other words may still open the site's own file */ }
+}
 /** Uses the locked copy on this device when it is the newest one. Otherwise it reads the site's file and stores it. */
 async function openFamilyArchive(phrase) {
-  const secret = core.tidyPhrase(phrase);
+  const secret = core.tidyPhrase(phrase), newest = await openNewest(secret); if (newest) return newest;
   const head = await db?.info('family').catch(() => null);
   if (head?.version === site.family) try {
     const saved = await (await db.open('family', secret)).load();
@@ -312,7 +322,7 @@ $('gateForm').addEventListener('submit', async e => {
     if (scene) await wait(Math.max(0, 1150 - (performance.now() - began)));
     if (mine !== turn) return;
     $('phrase').value = '';
-    await reveal({kind: 'family', records: opened.records, people: opened.people});
+    await reveal({kind: 'family', records: opened.records, people: opened.people, photos: new Map(opened.photos || [])});
   } catch (err) {
     if (mine !== turn) return;
     scene?.refuse(); core.wrongSecret(err) ? notice('Those words don’t open the archive. Check each word and its order.') : say(err);
@@ -416,7 +426,7 @@ async function syncPhotos() {
   for (const [name, data] of news.rows) data ? account.photos.set(name, data) : account.photos.delete(name);
   account.photoLast = news.last; saveSnapshot(); drawFaces();
 }
-const photoOf = name => archive?.kind === 'account' && account.photos.get(name) || '';
+const photoOf = name => (archive?.kind === 'account' ? account.photos : archive?.photos)?.get(name) || '';
 function putFace(box, name) {
   const data = photoOf(name), had = box.querySelector(':scope > .face'); box.classList.toggle('pic', !!data);
   if (!data) return had?.remove();
@@ -664,7 +674,7 @@ async function refreshTools() {
   $('erase').hidden = !exists || !db; await storeText();
 }
 async function storeText() {
-  const [f, o] = db ? await Promise.all([db.count('family'), db.count('own')]).catch(() => [0, 0]) : [0, 0];
+  const [f, o] = db ? await Promise.all([db.count('family').then(async n => n || (await db.sealed.load() ? 1 : 0)), db.count('own')]).catch(() => [0, 0]) : [0, 0];
   $('storeText').textContent = f || o ? `${f && o ? 'The family archive and your own archive are' : f ? 'A copy of the family archive is' : 'Your own archive is'} kept here, locked. Nothing can be read without the words.` : 'Nothing is stored here yet.';
   $('forget').hidden = !f;
 }
@@ -799,16 +809,25 @@ $('pickImport').addEventListener('change', e => picked(e.target, async got => {
 
 // ---------- making the locked family file ----------
 
-let making = null;
+let making = null; const MAKE_TITLE = $('makeTitle').textContent;
 function makeMode(same) {
   making.same = same; $('makeTyped').value = '';
   making.phrase = same ? '' : core.pickWords(words);
   $('makeWords').replaceChildren(...(same ? [] : making.phrase.split(' ').map(w => el('li', '', w))));
   $('makeWords').hidden = $('makeWarn').hidden = same;
-  $('makeHelp').textContent = `${many(making.records.length)} will be locked in one file. ` + (same ? 'Type the six words your family already uses, so nobody has to learn new ones.' : 'These six words open it:');
+  const online = !!making.online; $('makeTitle').textContent = online ? 'Update the six-words page' : MAKE_TITLE; $('makeGo').textContent = online ? 'Lock and update' : 'Lock and download'; $('makeOther').hidden = online;
+  $('makeHelp').textContent = online ? `${many(making.records.length)}, the family tree and ${making.photos.length === 1 ? '1 picture' : making.photos.length + ' pictures'} will open with your six words. Type the words your family already uses. They stay on this device.` : `${many(making.records.length)} will be locked in one file. ` + (same ? 'Type the six words your family already uses, so nobody has to learn new ones.' : 'These six words open it:');
   $('makeLabel').textContent = same ? 'Your six family words' : 'Type the six words from your paper';
   $('makeOther').textContent = same ? 'Use new words instead' : 'Show me different words';
   $('makeKeep').hidden = same || !site.family;
+}
+/** Locks everything on this device with the six words, then puts only the locked copy online. */
+async function startOnline() {
+  if (account.synced && navigator.onLine !== false) await sync().catch(() => {});
+  await syncPhotos(); if (!account.api) return;
+  making = {records: core.mergeRecords([], accountView().records).all, people: account.me.people, photos: [...account.photos], online: true, api: account.api};
+  if (!making.records.length) throw Error('There are no testimonies on the site yet.');
+  makeMode(true); $('make').showModal();
 }
 function startMake({records, people}) {
   const all = core.mergeRecords([], records).all;
@@ -827,14 +846,21 @@ $('makeForm').addEventListener('submit', async e => {
   try {
     let before = [];
     if (same) try { before = (await core.openFamily(await readFamilyFile(), typedNow)).records; } catch (err) { throw core.wrongSecret(err) ? Error('Those aren’t the words that open the site now. Check each word and its order.') : err; }
-    const file = await core.sealFamily(job.records, typedNow, words, job.people);
+    const file = await core.sealFamily(job.records, typedNow, words, job.people, job.photos);
     if ((await core.openFamily(file, typedNow)).records.length !== job.records.length) throw Error('The file did not check out, so it was not saved. Try again.');
     if (making !== job || job.same !== same) return;
     const ids = new Set(job.records.map(x => x.id)), lost = before.filter(x => !ids.has(x.id)).length;
-    if (lost) throw Error(`Stopped: ${lost} of the testimonies on the site now are missing from this file. Pick the newest private file.`);
+    if (lost && job.online) { if (!await sure('Go on without them?', `${lost} of the testimonies in the older copy ${lost === 1 ? 'is' : 'are'} not on your family’s site now, so the six words won’t show ${lost === 1 ? 'it' : 'them'} any more.`, 'Go on') || making !== job) return; }
+    else if (lost) throw Error(`Stopped: ${lost} of the testimonies on the site now are missing from this file. Pick the newest private file.`);
+    if (job.online) {
+      go.textContent = 'Updating…'; const id = [...core.random(16)].map(b => b.toString(16).padStart(2, '0')).join('');
+      await job.api.putLocked(file, id); const head = await service.locked();
+      if (head.id !== id || await service.lockedText(head) !== file) throw Error('The new copy did not arrive whole. Try again.');
+      if (making === job) $('make').close(); notice('Done. The six words now open the family tree.'); return;
+    }
     download('family.locked.json', file); $('make').close(); if ($('tools').open) $('tools').close();
     notice(`Saved as family.locked.json, with ${many(job.records.length)}. ` + (same ? 'The same six words open it.' : 'Keep your six words safe.'));
-  } catch (err) { say(err); } finally { for (const b of buttons) b.disabled = false; go.textContent = 'Lock and download'; }
+  } catch (err) { say(err); } finally { for (const b of buttons) b.disabled = false; go.textContent = job.online ? 'Lock and update' : 'Lock and download'; }
 });
 
 // ---------- buttons ----------
@@ -848,7 +874,7 @@ function sure(title, text, yes) {
 }
 const acts = {
   takeOut: () => removeOpen(), earlier: () => showEarlier(), edit() { openEntry(readingId); }, add() { openEntry(); },
-  admin: () => openAdmin(), copy: () => saveEverything(), signout: () => signOut(), private() { $('pickPrivate').click(); },
+  admin: () => openAdmin(), wordsPage: () => startOnline(), copy: () => saveEverything(), signout: () => signOut(), private() { $('pickPrivate').click(); },
   import() { $('pickImport').click(); },
   async backup() {
     const session = ownSession(); if (!session) return;
@@ -857,7 +883,7 @@ const acts = {
     notice('Backup saved. It opens only with your passphrase.');
   },
   async family() { const session = ownSession(); if (session) startMake(await session.load()); else $('pickFamily').click(); },
-  async forget() { await db.remove('family'); await storeText(); notice('Removed. The site will fetch it again next time you open it.'); },
+  async forget() { await db.remove('family'); await db.sealed.clear(); await storeText(); notice('Removed. The site will fetch it again next time you open it.'); },
   async erase() {
     if (!await sure('Erase my own archive?', 'Every testimony you keep here on this device will be gone for good, with your passphrase. The family archive is not touched. Save a backup first if you may want them.', 'Erase for good')) return;
     await db.remove('own'); try { localStorage.removeItem(OLD_VAULT); } catch { /* no storage here */ }

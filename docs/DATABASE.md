@@ -49,3 +49,8 @@ People type their email and get a one-time code. Only emails that an admin has p
 4. The admin signs in, opens **Menu**, **Admin page**, brings in the private file, and adds each parent's email.
 
 `tests/account.test.mjs` runs the service against real SQLite in memory, with made-up people.
+
+## Pictures and the six-words page
+
+- **Pictures.** `photos` holds one small square JPEG per person, made in the admin's browser. Only signed-in family can fetch them.
+- **Six-words page.** On the admin page, "Update the six-words page" locks the testimonies, the tree and the pictures with the family words in the browser, and sends only the locked text to `locked`. Anyone can fetch that text, and nobody can read it without the words. A new copy takes over only when all its parts have arrived.
