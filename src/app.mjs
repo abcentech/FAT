@@ -57,7 +57,7 @@ function placeOrb() {
   const r = $('orb').getBoundingClientRect();
   scene?.moveGate(r.left + r.width / 2, r.top + r.height / 2, r.width / 2); tree?.move();
 }
-const growAtGate = () => tree?.grow(() => { const o = $('orb').getBoundingClientRect(); return [[o.left + o.width / 2, o.bottom], o.height * 1.02]; }, 4.2, calm());
+const growAtGate = () => { $('tree').classList.remove('behind'); tree?.grow(() => { const o = $('orb').getBoundingClientRect(); return [[o.left + o.width / 2, o.bottom], o.height * 1.02]; }, 4.2, calm()); };
 function toGate() {
   show('gate');
   gateForms();
@@ -101,14 +101,15 @@ function drawFamily(fresh) {
     archive.everyone.forEach(p => { bubbles.find(x => x.name === p.name).b.lastChild.textContent = p.count ? many(p.count) : 'None yet'; });
     return;
   }
-  drawn = now; bubbles.length = 0;
+  drawn = now; bubbles.length = 0; $('groups').classList.toggle('young', !calm());
   $('groups').replaceChildren(lines, ...homesInOrder().map(([title, members]) => {
     const box = el('div', 'group'), parents = el('ul'), children = el('ul', 'children');
     if (title) box.append(el('h3', '', title));
     for (const {p, i} of members) {
       const li = el('li'), b = el('button', 'bubble');
       li.style.setProperty('--h', HUES[i % HUES.length]);
-      b.type = 'button'; b.append(el('b', '', p.name), el('span', '', p.count ? many(p.count) : 'None yet'));
+      b.type = 'button'; const [first, ...rest] = p.name.split(' '), name = el('b', '', first); if (rest.length) name.append(' ', el('small', '', rest.join(' '))); b.dataset.face = first[0];
+      b.append(name, el('span', '', p.count ? many(p.count) : 'None yet'));
       if (p.also) b.title = p.also;
       const n = bubbles.push({li, b, name: p.name}) - 1;
       b.addEventListener('click', () => enterPerson(p.name, n));
@@ -116,31 +117,42 @@ function drawFamily(fresh) {
       li.append(b); (p.child ? children : parents).append(li);
     }
     box.append(...[parents, children].filter(ul => ul.children.length));
-    if (leafSeen && !calm()) { for (const x of box.querySelectorAll('li, h3')) leafSeen.observe(x); } else for (const x of box.querySelectorAll('li, h3')) x.classList.add('grown');
+    if (!children.children.length) box.classList.add(members.length > 1 ? 'elders' : 'all');
     return box;
   }));
   measure();
+  // One generation after another: the grandparents, the boughs, each home, then the grandchildren.
+  const wide = innerWidth >= 700 ? 4 : 2;
+  [...$('groups').querySelectorAll('.group')].forEach((g, i) => { const at = g.classList.contains('elders') ? 0 : g.classList.contains('all') ? 3 : 1.15 + (i - 1) % wide * .22 + Math.floor((i - 1) / wide) * .5; g.style.setProperty('--at', at.toFixed(2) + 's'); [...g.querySelectorAll('li')].forEach((li, j) => li.style.setProperty('--j', j)); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('groups').classList.remove('young'); }));
 }
-/** Draws the trunk and one branch to every name, from where the names now stand. */
+/** Draws the family's lines: grandparents joined, a bough down to every home, each couple joined, and a line to each child. */
 function drawLimbs() {
   const box = $('groups'), svg = lines; if ($('family').hidden) return;
-  const r = box.getBoundingClientRect(), mid = r.width / 2, top = 0, end = r.height;
-  svg.setAttribute('viewBox', `0 0 ${r.width} ${end}`); svg.setAttribute('width', r.width); svg.setAttribute('height', end);
-  const path = (d, cls) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', 1); return p; };
-  let trunk = `M${mid} ${top}`; for (let y = top, i = 0; y < end; y += 120, i++) trunk += ` Q${mid + (i % 2 ? 9 : -9)} ${y + 60} ${mid} ${Math.min(end, y + 120)}`;
-  const made = [path(trunk, 'trunk glow'), path(trunk, 'trunk'), path(trunk, 'trunk light')];
-  for (const x of bubbles) {
-    const q = x.li.getBoundingClientRect(), left = q.left + q.width / 2 < r.left + mid, x1 = (left ? q.right : q.left) - r.left, y1 = q.top - r.top + q.height / 2, y0 = Math.max(0, y1 - 46);
-    for (const cls of ['limb', 'limb light']) { const p = path(`M${mid} ${y0} C${mid} ${y1 - 8} ${mid + (x1 - mid) * .4} ${y1} ${x1 + (left ? -6 : 6)} ${y1}`, cls); made.push(p); if (x.li.classList.contains('grown')) p.classList.add('grown'); (x.paths ||= []).push(p); }
+  const r = box.getBoundingClientRect(), mid = r.width / 2, made = [];
+  svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`); svg.setAttribute('width', r.width); svg.setAttribute('height', r.height);
+  const path = (d, cls, at) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', 1); p.style.setProperty('--at', at); made.push(p); };
+  const line = (d, cls, at) => { path(d, cls + ' glow', at); path(d, cls, at); path(d, cls + ' light', at); path(d, cls + ' sap', at); };
+  const spot = n => { const g = n.offsetParent, face = parseFloat(getComputedStyle(n).getPropertyValue('--face')) || 60; return {x: g.offsetLeft + n.offsetLeft + n.offsetWidth / 2, y: g.offsetTop + n.offsetTop + face / 2, face}; };
+  const groups = [...box.querySelectorAll('.group')], elders = groups.find(g => g.classList.contains('elders')), from = elders ? spot(elders.querySelector('li')).y : 0;
+  let low = from;
+  for (const g of groups) {
+    const at = g.style.getPropertyValue('--at') || '0s', h = g.querySelector('h3'), hx = h && g.offsetLeft + h.offsetLeft + h.offsetWidth / 2, hy = h && g.offsetTop + h.offsetTop, [ups, kids] = [...g.querySelectorAll('ul')].map(ul => [...ul.children].map(spot));
+    if (g !== elders && h) { const x = hx, y = hy, y0 = Math.max(from, y - 64); low = Math.max(low, y0); if (Math.abs(x - mid) < 8) low = Math.max(low, y); else line(`M${mid} ${y0} C${mid} ${y - 8} ${x} ${y0 + 10} ${x} ${y + 4}`, 'limb', at); }
+    if (!ups?.length || g.classList.contains('all')) continue;
+    const a = ups[0], z = ups[1] && Math.abs(ups[1].y - a.y) < 20 ? ups[1] : a, x = (a.x + z.x) / 2;
+    if (h && g !== elders) line(`M${x} ${hy + h.offsetHeight - 4} L${x} ${a.y}`, 'twig', `calc(${at} + .35s)`);
+    if (z !== a) line(`M${a.x} ${a.y} L${z.x} ${z.y}`, 'twig', `calc(${at} + .5s)`);
+    for (const k of kids || []) line(`M${x} ${a.y} C${x} ${k.y - k.face / 2 - 6} ${k.x} ${k.y - k.face / 2 - 40} ${k.x} ${k.y}`, 'twig', `calc(${at} + .85s)`);
+    if (z !== a) { const c = document.createElementNS(SVG, 'path'); c.setAttribute('d', `M${x} ${a.y + 8} c-14 -9 -9 -20 0 -13 c9 -7 14 4 0 13z`); c.setAttribute('class', 'heart'); c.style.setProperty('--at', `calc(${at} + .8s)`); made.push(c); }
   }
-  svg.replaceChildren(...made);
+  let trunk = `M${mid} ${from}`; for (let y = from, i = 0; y < low; y += 120, i++) trunk += ` Q${mid + (i % 2 ? 5 : -5)} ${Math.min(low, y + 120) / 2 + y / 2} ${mid} ${Math.min(low, y + 120)}`;
+  const boughs = made.splice(0); if (low > from) line(trunk, 'trunk', '.6s');
+  svg.replaceChildren(...made, ...boughs);
 }
-new MutationObserver(all => { for (const m of all) if (m.target.classList?.contains('grown')) for (const p of bubbles.find(x => x.li === m.target)?.paths || []) p.classList.add('grown'); }).observe($('groups'), {subtree: true, attributes: true, attributeFilter: ['class']});
-/** Tells the scene where each bubble rests on the page. */
 function measure() {
   placeOrb();
   if (!archive || $('family').hidden) return;
-  for (const x of bubbles) x.paths = [];
   drawLimbs(); if (!scene) return;
   scene.layout([], document.documentElement.scrollHeight);
   scene.scroll(scrollY);
@@ -291,13 +303,15 @@ $('gateForm').addEventListener('submit', async e => {
     scene?.refuse(); core.wrongSecret(err) ? notice('Those words don’t open the archive. Check each word and its order.') : say(err);
   } finally { busy = false; go.disabled = false; go.textContent = 'Open'; if (mine !== turn || !archive) scene?.working(false); }
 });
+const behind = () => [[innerWidth / 2, innerHeight * 1.04], Math.min(innerHeight * .98, innerWidth * 1.9)];
 async function reveal(next) {
   const mine = ++turn;
   if (!calm() && !$('gate').hidden) {
     $('gate').classList.add('leaving'); scene?.release(); await wait(320); if (mine !== turn) return;
     await welcome(next); if (mine !== turn) return;
   }
-  tree?.stop(); show('family'); scrollTo(0, 0); present(next.kind === 'account' ? accountView() : next, {fresh: true}); measure();
+  if (calm()) tree?.stop(); else { $('tree').classList.add('behind'); tree?.grow(behind, 2.5); }
+  show('family'); scrollTo(0, 0); present(next.kind === 'account' ? accountView() : next, {fresh: true}); measure();
 }
 /** The tree grows across the whole screen and every name in the family comes to light in its branches. */
 async function welcome(next) {
@@ -306,10 +320,10 @@ async function welcome(next) {
   if (!names.length || !tree) return;
   $('welcomeTitle').textContent = me ? `Welcome, ${me.split(' ')[0]}` : 'Welcome home';
   $('welcomeCount').textContent = `${many(next.records.length)}. One family.`;
-  $('welcomeNames').replaceChildren(...names.map((p, i) => { const s = el('span', p.name === me ? 'me' : '', p.name.length < 11 ? p.name : p.name.split(' ')[0]); s.style.setProperty('--i', i); s.style.setProperty('--h', HUES[i % HUES.length]); return s; }));
-  show('welcome'); scrollTo(0, 0);
-  tree.grow(() => [[innerWidth / 2, innerHeight * 1.0], Math.min(innerHeight * .86, innerWidth * 1.75)], 4.4);
-  await Promise.race([wait(3400 + names.length * 130), new Promise(ok => { $('welcome').onclick = ok; })]);
+  $('welcomeNames').replaceChildren();
+  $('tree').classList.remove('behind'); show('welcome'); scrollTo(0, 0);
+  tree.grow(() => [[innerWidth / 2, innerHeight * 1.0], Math.min(innerHeight * .86, innerWidth * 1.75)], 2.6);
+  await Promise.race([wait(2900), new Promise(ok => { $('welcome').onclick = ok; })]);
   if (!$('gate').hidden) return; // signed out while it grew
   $('welcome').onclick = null; $('welcome').classList.add('leaving'); $('tree').classList.add('leaving'); await wait(480);
   $('tree').classList.remove('leaving'); $('welcomeNames').replaceChildren(); $('welcomeTitle').textContent = '';
