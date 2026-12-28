@@ -3,6 +3,7 @@ import * as core from './core.mjs';
 import {openDatabase} from './db.mjs';
 import {accountService} from './account.mjs';
 import {createScene} from './scene.mjs';
+import {createTree} from './tree.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
@@ -17,7 +18,7 @@ const readFamilyFile = async () => {
   catch { throw Error('The family archive did not load. Check your connection, reload this page and try again.'); }
 };
 
-let db = null, scene = null, archive = null, turn = 0, busy = false;
+let db = null, scene = null, tree = null, archive = null, turn = 0, busy = false;
 let view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []}, familyScroll = 0, reading = -1, readingId = '';
 
 // ---------- small helpers ----------
@@ -46,13 +47,13 @@ function options(select, items, all) {
 
 function show(place) {
   document.body.classList.toggle('at-gate', place === 'gate');
-  for (const id of ['gate', 'family', 'person']) { $(id).hidden = id !== place; $(id).classList.remove('leaving', 'arrive'); }
+  for (const id of ['gate', 'welcome', 'family', 'person']) { $(id).hidden = id !== place; $(id).classList.remove('leaving', 'arrive'); }
   $(place).classList.add('arrive');
 }
 function placeOrb() {
   if ($('gate').hidden) return;
   const r = $('orb').getBoundingClientRect();
-  scene?.moveGate(r.left + r.width / 2, r.top + r.height / 2, r.width / 2);
+  scene?.moveGate(r.left + r.width / 2, r.top + r.height / 2, r.width / 2); tree?.move();
 }
 function toGate() {
   show('gate');
@@ -60,6 +61,7 @@ function toGate() {
   scrollTo(0, 0);
   const r = $('orb').getBoundingClientRect();
   scene?.clear(); scene?.gate(r.left + r.width / 2, r.top + r.height / 2, r.width / 2);
+  tree?.grow(() => { const o = $('orb').getBoundingClientRect(); return [[o.left + o.width / 2, o.bottom], o.height * 1.02]; }, 4.2);
 }
 
 /** Shows an opened archive. `fresh` plays the bubble bursting and everyone floating out. */
@@ -68,7 +70,7 @@ function present(next, {fresh = false} = {}) {
   archive.index = core.buildIndex(archive.records, archive.everyone);
   $('familyTitle').textContent = archive.kind === 'own' ? 'My archive' : 'Our family';
   const me = archive.me?.person && archive.everyone.find(p => p.name === archive.me.person);
-  $('familyCount').textContent = (me ? `Welcome, ${me.name.split(' ')[0]}. ` : '') + (archive.records.length ? `${many(archive.records.length)}${me ? ' to read.' : '. Tap a bubble to read.'}` : '');
+  $('familyCount').textContent = (me ? `Welcome, ${me.name.split(' ')[0]}. ` : '') + (archive.records.length ? `${many(archive.records.length)}${me ? ' to read.' : '. Tap a name to read.'}` : '');
   $('empty').hidden = !!archive.records.length || archive.kind === 'account'; $('searchAll').hidden = !archive.records.length;
   $('addHere').hidden = archive.kind !== 'account' || !(archive.me.admin || archive.me.mine.length); $('lock').textContent = archive.kind === 'account' ? 'Sign out' : 'Lock';
   $('names').replaceChildren(...archive.everyone.map(p => new Option(p.name)));
@@ -80,17 +82,14 @@ function present(next, {fresh = false} = {}) {
 }
 
 let drawn = '';
-const bubbles = [], ruler = document.createElement('canvas').getContext('2d');
-/** The largest size at which a name fits inside its bubble without breaking a word. */
-function nameSize(name, d) {
-  ruler.font = '620 100px Fraunces, Georgia, serif';
-  const parts = name.replace(/-/g, '- ').split(' '), width = t => ruler.measureText(t).width / 100;
-  for (let f = 25; f > 11; f -= .5) {
-    let lines = 1, line = '';
-    for (const w of parts) { const next = line ? line + (line.endsWith('-') ? '' : ' ') + w : w; if (line && width(next) * f > d * .77) { lines++; line = w; } else line = next; }
-    if (Math.max(...parts.map(width)) * f <= d * .77 && lines * f * 1.08 + 20 <= d * (lines > 3 ? .74 : .7)) return f;
-  }
-  return 11;
+const bubbles = [], lines = $('limbs'), SVG = lines.namespaceURI;
+const leafSeen = globalThis.IntersectionObserver ? new IntersectionObserver(all => { for (const e of all) if (e.isIntersecting) { e.target.classList.add('grown'); leafSeen.unobserve(e.target); } }, {rootMargin: '0px 0px -8% 0px'}) : null;
+/** The homes in the order they stand on the tree: grandparents at the top, whole-family entries at the foot. */
+function homesInOrder() {
+  const homes = new Map();
+  archive.everyone.forEach((p, i) => { if (!homes.has(p.group)) homes.set(p.group, []); homes.get(p.group).push({p, i}); });
+  const place = list => list.some(x => x.p.child) ? 1 : list.length > 1 ? 0 : 2;
+  return [...homes].sort((a, b) => place(a[1]) - place(b[1]));
 }
 function drawFamily(fresh) {
   const now = archive.everyone.map(p => p.group + '|' + p.name + '|' + p.child).join('\n');
@@ -99,45 +98,48 @@ function drawFamily(fresh) {
     archive.everyone.forEach(p => { bubbles.find(x => x.name === p.name).b.lastChild.textContent = p.count ? many(p.count) : 'None yet'; });
     return;
   }
-  drawn = now;
-  const groups = new Map();
-  archive.everyone.forEach((p, i) => { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group).push({p, i}); });
-  bubbles.length = 0;
-  $('groups').replaceChildren(...[...groups].map(([title, members]) => {
+  drawn = now; bubbles.length = 0;
+  $('groups').replaceChildren(lines, ...homesInOrder().map(([title, members]) => {
     const box = el('div', 'group'), parents = el('ul'), children = el('ul', 'children');
     if (title) box.append(el('h3', '', title));
-    const older = members.filter(x => !x.p.child).length;
     for (const {p, i} of members) {
-      const li = el('li'), b = el('button', 'bubble'), hue = HUES[i % HUES.length];
-      const d = Math.round(p.child ? Math.min(132, 100 + 4.5 * Math.log2(p.count + 1)) : Math.min(164, 122 + 5.5 * Math.log2(p.count + 1) + (older <= 2 ? 14 : 0)));
-      li.style.setProperty('--d', d + 'px'); li.style.setProperty('--h', hue); li.style.setProperty('--f', nameSize(p.name, d) + 'px');
+      const li = el('li'), b = el('button', 'bubble');
+      li.style.setProperty('--h', HUES[i % HUES.length]);
       b.type = 'button'; b.append(el('b', '', p.name), el('span', '', p.count ? many(p.count) : 'None yet'));
       if (p.also) b.title = p.also;
-      const n = bubbles.push({li, b, r: d / 2, hue, seed: (i * .618034 + .11) % 1, name: p.name}) - 1;
+      const n = bubbles.push({li, b, name: p.name}) - 1;
       b.addEventListener('click', () => enterPerson(p.name, n));
-      b.addEventListener('pointerdown', () => scene?.press(n, true));
-      for (const e of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(e, () => scene?.press(n, false));
-      b.addEventListener('focus', () => { if (scene && b.matches(':focus-visible')) li.scrollIntoView({block: 'center', behavior: 'smooth'}); });
-      const layer = el('div', 'layer'); layer.append(b); li.append(layer); (p.child ? children : parents).append(li);
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) li.scrollIntoView({block: 'center', behavior: calm() ? 'auto' : 'smooth'}); });
+      li.append(b); (p.child ? children : parents).append(li);
     }
-    box.append(...[parents, children].filter(ul => ul.children.length)); return box;
+    box.append(...[parents, children].filter(ul => ul.children.length));
+    if (leafSeen && !calm()) { for (const x of box.querySelectorAll('li, h3')) leafSeen.observe(x); } else for (const x of box.querySelectorAll('li, h3')) x.classList.add('grown');
+    return box;
   }));
-  if (!scene) return;
-  scene.people(bubbles.map(x => ({r: x.r, hue: x.hue, seed: x.seed, place: (px, py, s, a) => {
-    const seen = a > .03 && py > -x.r * 1.5 && py < innerHeight + x.r * 1.5;
-    if (seen !== x.seen) { x.seen = seen; x.b.style.opacity = seen ? 1 : 0; x.b.style.pointerEvents = seen ? '' : 'none'; }
-    if (!seen) return;
-    x.b.style.transform = `translate3d(${(px - x.r).toFixed(1)}px,${(py - x.r).toFixed(1)}px,0) scale(${s.toFixed(3)})`;
-    if (a !== x.a) { x.a = a; x.b.style.opacity = a.toFixed(2); }
-  }})), {burstOut: fresh});
-  if (view.person !== null) scene.dive(bubbles.findIndex(x => x.name === view.person));
   measure();
 }
+/** Draws the trunk and one branch to every name, from where the names now stand. */
+function drawLimbs() {
+  const box = $('groups'), svg = lines; if ($('family').hidden) return;
+  const r = box.getBoundingClientRect(), mid = r.width / 2, top = 0, end = r.height;
+  svg.setAttribute('viewBox', `0 0 ${r.width} ${end}`); svg.setAttribute('width', r.width); svg.setAttribute('height', end);
+  const path = (d, cls) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', 1); return p; };
+  let trunk = `M${mid} ${top}`; for (let y = top, i = 0; y < end; y += 120, i++) trunk += ` Q${mid + (i % 2 ? 9 : -9)} ${y + 60} ${mid} ${Math.min(end, y + 120)}`;
+  const made = [path(trunk, 'trunk glow'), path(trunk, 'trunk'), path(trunk, 'trunk light')];
+  for (const x of bubbles) {
+    const q = x.li.getBoundingClientRect(), left = q.left + q.width / 2 < r.left + mid, x1 = (left ? q.right : q.left) - r.left, y1 = q.top - r.top + q.height / 2, y0 = Math.max(0, y1 - 46);
+    for (const cls of ['limb', 'limb light']) { const p = path(`M${mid} ${y0} C${mid} ${y1 - 8} ${mid + (x1 - mid) * .4} ${y1} ${x1 + (left ? -6 : 6)} ${y1}`, cls); made.push(p); if (x.li.classList.contains('grown')) p.classList.add('grown'); (x.paths ||= []).push(p); }
+  }
+  svg.replaceChildren(...made);
+}
+new MutationObserver(all => { for (const m of all) if (m.target.classList?.contains('grown')) for (const p of bubbles.find(x => x.li === m.target)?.paths || []) p.classList.add('grown'); }).observe($('groups'), {subtree: true, attributes: true, attributeFilter: ['class']});
 /** Tells the scene where each bubble rests on the page. */
 function measure() {
   placeOrb();
-  if (!scene || !archive || $('family').hidden) return;
-  scene.layout(bubbles.map(x => { const r = x.li.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2 + scrollY, x.r]; }), document.documentElement.scrollHeight);
+  if (!archive || $('family').hidden) return;
+  for (const x of bubbles) x.paths = [];
+  drawLimbs(); if (!scene) return;
+  scene.layout([], document.documentElement.scrollHeight);
   scene.scroll(scrollY);
 }
 
@@ -191,8 +193,8 @@ function card(x, i) {
   const li = el('li'), b = el('button', 'card'); b.type = 'button';
   li.style.setProperty('--i', Math.min(i % PAGE, 7));
   const who = view.person && x.author === view.person ? '' : ' · ' + x.author;
-  b.append(el('p', 'meta', core.dateLabel(x) + who), el('h3', '', x.title), el('p', '', x.originalText.trim().slice(0, 260)));
-  b.addEventListener('click', e => read(i, e)); li.append(b); return li;
+  const paper = el('div', 'paper'); paper.append(el('p', 'meta', core.dateLabel(x) + who), el('h3', '', x.title), el('p', '', x.originalText.trim().slice(0, 260))); b.append(paper);
+  b.addEventListener('click', e => read(i, e)); li.append(b); if (leafSeen && !calm()) { li.classList.add('rolled'); leafSeen.observe(li); } return li;
 }
 $('more').addEventListener('click', () => {
   const at = view.shown; view.shown += PAGE;
@@ -243,7 +245,7 @@ function lockAll(message) {
   turn++; archive = null; Object.assign(account, {token: '', api: null, me: null, rows: new Map(), last: 0, synced: 0}); drafts.clear(); editing = ''; shown = {}; followed = null; mailTo = ''; clearAdmin(); for (const id of ['signedAs', 'codeLabel', 'sureTitle', 'sureText', 'wroteOn', 'entryWho', 'treatWho', 'treatTitle', 'treatText', 'historyList', 'toast']) $(id).replaceChildren(); $('treatRead').onclick = null; reading = -1; familyScroll = 0; view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []};
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   for (const f of document.forms) f.reset();
-  for (const id of ['groups', 'cards', 'years', 'names', 'category', 'personName', 'personAlso', 'count', 'familyCount']) $(id).replaceChildren();
+  for (const id of ['groups', 'cards', 'years', 'names', 'category', 'personName', 'personAlso', 'count', 'familyCount', 'welcomeTitle', 'welcomeNames', 'welcomeCount']) $(id).replaceChildren();
   $('query').value = ''; bubbles.length = 0; drawn = ''; emptyReader(); typed(); toGate();
   if (message) notice(message);
 }
@@ -288,8 +290,25 @@ $('gateForm').addEventListener('submit', async e => {
 });
 async function reveal(next) {
   const mine = ++turn;
-  if (scene && !$('gate').hidden) { $('gate').classList.add('leaving'); scene.release(); await wait(260); if (mine !== turn) return; }
-  show('family'); scrollTo(0, 0); present(next, {fresh: true}); measure();
+  if (!calm() && !$('gate').hidden) {
+    $('gate').classList.add('leaving'); scene.release(); await wait(320); if (mine !== turn) return;
+    await welcome(next); if (mine !== turn) return;
+  }
+  tree?.stop(); show('family'); scrollTo(0, 0); present(next, {fresh: true}); measure();
+}
+/** The tree grows across the whole screen and every name in the family comes to light in its branches. */
+async function welcome(next) {
+  const people = core.peopleIn(next.records, next.people, next.kind === 'account'), me = next.me?.person;
+  const homes = Map.groupBy ? Map.groupBy(people, p => p.group) : null, names = people.filter(p => p.child || !homes || homes.get(p.group).length > 1);
+  if (!names.length || !tree) return;
+  $('welcomeTitle').textContent = me ? `Welcome, ${me.split(' ')[0]}` : 'Welcome home';
+  $('welcomeCount').textContent = `${many(next.records.length)}. One family.`;
+  $('welcomeNames').replaceChildren(...names.map((p, i) => { const s = el('span', p.name === me ? 'me' : '', p.name.length < 11 ? p.name : p.name.split(' ')[0]); s.style.setProperty('--i', i); s.style.setProperty('--h', HUES[i % HUES.length]); return s; }));
+  show('welcome'); scrollTo(0, 0);
+  tree.grow(() => [[innerWidth / 2, innerHeight * 1.0], Math.min(innerHeight * .86, innerWidth * 1.75)], 4.4);
+  await Promise.race([wait(3400 + names.length * 130), new Promise(ok => { $('welcome').onclick = ok; })]);
+  $('welcome').onclick = null; $('welcome').classList.add('leaving'); $('tree').classList.add('leaving'); await wait(480);
+  $('tree').classList.remove('leaving'); $('welcomeNames').replaceChildren(); $('welcomeTitle').textContent = '';
 }
 
 // ---------- signing in with an emailed code ----------
@@ -812,11 +831,12 @@ for (const c of core.CATEGORIES) $('entryCategory').add(new Option(c, c));
 
 const fewerMoves = matchMedia('(prefers-reduced-motion: reduce)');
 function startScene() {
-  if (!fewerMoves.matches) scene = createScene($('sky'), {onLost: () => { scene = null; motion(); drawn = ''; if (archive) drawFamily(false); }});
+  if (!fewerMoves.matches) scene = createScene($('sky'), {onLost: () => { scene = null; tree?.stop(); tree = null; motion(); drawn = ''; if (archive) drawFamily(false); }});
+  if (scene) tree = createTree($('tree'));
   motion();
 }
 function motion() { document.documentElement.classList.toggle('three', !!scene); document.documentElement.classList.toggle('calm', !scene); }
-fewerMoves.addEventListener?.('change', () => { if (fewerMoves.matches && scene) { scene.stop(); scene = null; motion(); for (const x of bubbles) x.b.removeAttribute('style'); } });
+fewerMoves.addEventListener?.('change', () => { if (fewerMoves.matches && scene) { scene.stop(); scene = null; tree?.stop(); tree = null; motion(); for (const x of document.querySelectorAll('#family .group :is(li, h3), #cards li')) { x.classList.add('grown'); x.classList.remove('rolled'); } } });
 
 startScene(); toGate();
 openDatabase().then(x => {

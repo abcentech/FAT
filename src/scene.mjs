@@ -158,12 +158,12 @@ export function createScene(canvas, {onLost} = {}) {
   const dawn = new Spring(0, 5, 4.6), day = new Spring(0, 8, 6), inside = new Spring(0, 26, 10), flash = new Spring(0, 90, 15);
   const tiltX = new Spring(0, 22, 9), tiltY = new Spring(0, 22, 9);
   let insideHue = [.4, .5, .8];
-  const hero = {x: 0, y: 0, r: new Spring(0, 34, 7), px: new Spring(0, 40, 8), wob: new Spring(.012, 40, 6), speed: 1, on: true, seed: .37};
+  const hero = {x: 0, y: 0, r: new Spring(0, 34, 7), px: new Spring(0, 40, 8), wob: new Spring(.012, 40, 6), speed: 1, on: false, seed: .37};
   const orbs = Array.from({length: 6}, (_, i) => ({lit: new Spring(0, 90, 9), out: new Spring(1, 30, 9), i}));
   let spin = 0, work = false, drops = [], people = [], ambient = [];
 
   function seedAmbient() {
-    const n = clamp(Math.round(W * H / 26000), 14, 34);
+    const n = 0;
     ambient = Array.from({length: n}, (_, i) => ambientBubble(i / n));
   }
   function ambientBubble(at) {
@@ -179,7 +179,7 @@ export function createScene(canvas, {onLost} = {}) {
   }
 
   function burst(x, y, r, n, tint) {
-    for (let i = 0; i < n && drops.length < 120; i++) {
+    for (let i = 0; i < 0; i++) {
       const a = rnd(0, 6.283), sp = rnd(.5, 1.6) * (90 + r * 2.4), z = rnd(-.4, 1);
       drops.push({x: x + Math.cos(a) * r * .9, y: y + Math.sin(a) * r * .9, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, r: rnd(2, 5 + r * .055) * (1 + Math.max(0, z)), life: 1, fade: rnd(.55, 1.25), seed: Math.random(), hue: tint ?? rnd(0, 360), z});
     }
@@ -233,7 +233,7 @@ export function createScene(canvas, {onLost} = {}) {
     queue.length = 0;
     const calmSky = 1 - inside.x * .75;
     for (const b of ambient) { const blur = b.z < .3 ? .55 - b.z : b.z > .9 ? .75 : .06; add(b.x + tiltX.x * (b.z * 34), b.y + tiltY.x * (b.z * 22) - (mode === 'family' ? 0 : 0), b.r, b.z - 1, b.seed, (.45 + b.z * .45) * calmSky, blur, .02 + Math.min(.05, Math.abs(scrollV) * .00006), 0, .9, .8, .05, hueColour(b.hue)); }
-    if (hero.r.x > 1) {
+    if (hero.on && hero.r.x > 1) {
       const x = hero.x + hero.px.x + tiltX.x * 12, y = hero.y + Math.sin(time * .7) * 6 + tiltY.x * 9, r = hero.r.x;
       add(x, y, r, .5, hero.seed, Math.min(1, r / 24), 0, Math.max(0, hero.wob.x) + (work ? .022 : 0), .20 + dawn.x * .2, 1.1, .9 * hero.speed, .20, hueColour(262));
       for (const o of orbs) {
@@ -313,7 +313,7 @@ export function createScene(canvas, {onLost} = {}) {
     working(on) { work = on; hero.wob.to = on ? .03 : .012; },
     refuse() { work = false; hero.wob.to = .012; hero.wob.v = 1.1; hero.px.v = 900; },
     /** The opening bubble bursts, the sun comes up and everyone floats out of it. */
-    release() { work = false; burst(hero.x, hero.y, hero.r.x, 64); flash.x = .5; flash.to = 0; hero.r.set(0); for (const o of orbs) { o.lit.set(0); } dawn.to = 1; mode = 'family'; },
+    release() { work = false; flash.x = .3; flash.to = 0; hero.r.set(0); for (const o of orbs) { o.lit.set(0); } dawn.to = 1; mode = 'family'; },
     /** list: [{r, hue, seed, place}] with page positions set by layout(). */
     people(list, {burstOut = false} = {}) {
       people = list.map((p, i) => ({...p, c: hueColour(p.hue), z: (Math.sin(p.seed * 77) * .5), ax: 0, ay: 0, x: hero.x, y: hero.y, rad: 0, pushX: 0, pushY: 0, from: burstOut, wait: burstOut ? .10 + i * .055 : .02 + i * .03,
@@ -324,7 +324,7 @@ export function createScene(canvas, {onLost} = {}) {
     scroll(y) { scrollV = scrollV * .6 + (y - scrollY) * 24; scrollY = y; },
     press(i, on) { const p = people[i]; if (p) { p.press.to = on ? 1 : 0; if (on) nudge(p.x, p.y, 7); } },
     /** Fly into one person's bubble. */
-    dive(i) { mode = 'person'; insideHue = people[i]?.c || hueColour(210); people.forEach((p, j) => { p.dive.to = i === j ? 1 : 0; p.away.to = i === j ? 0 : 1; p.press.to = 0; }); inside.to = 1; if (people[i]) burst(people[i].x, people[i].y, people[i].rad, 12, people[i].hue); },
+    dive(i) { mode = 'person'; insideHue = people[i]?.c || hueColour(210); people.forEach((p, j) => { p.dive.to = i === j ? 1 : 0; p.away.to = i === j ? 0 : 1; p.press.to = 0; }); if (people[i]) burst(people[i].x, people[i].y, people[i].rad, 12, people[i].hue); },
     surface() { mode = 'family'; people.forEach(p => { p.dive.to = 0; p.away.to = 0; }); inside.to = 0; },
     /** Touching open sky pops the bubble under the finger. */
     pop(x, y) { for (const b of ambient) if (!b.gone && Math.hypot(b.x + tiltX.x * b.z * 34 - x, b.y - y) < b.r + 14) { burst(b.x, b.y, b.r, 9, b.hue); b.gone = true; return true; } nudge(x, y, 30); return false; },

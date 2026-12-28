@@ -5,7 +5,7 @@ import {dirname, join} from 'node:path';
 import {FAMILY_FILE, lockedProblems} from './check-private.mjs';
 
 const read = path => readFileSync(path, 'utf8');
-export const ASSETS = ['app.css', 'icon.svg', 'fonts/fraunces.woff2', 'src/app.mjs', 'src/core.mjs', 'src/db.mjs', 'src/account.mjs', 'src/scene.mjs'];
+export const ASSETS = ['app.css', 'icon.svg', 'fonts/fraunces.woff2', 'src/app.mjs', 'src/core.mjs', 'src/db.mjs', 'src/account.mjs', 'src/scene.mjs', 'src/tree.mjs'];
 export const ONLINE_FILE = 'shared/online.json';
 /** Only this site's own files may run. The page may contact no server except the family's own database, when there is one. */
 export const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'";

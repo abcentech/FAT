@@ -15,6 +15,7 @@
 <body class="at-gate">
 <canvas id="sky" aria-hidden="true"></canvas>
 <div id="calmSky" aria-hidden="true"></div>
+<canvas id="tree" aria-hidden="true" hidden></canvas>
 
 <main>
 <section id="gate" aria-labelledby="gateTitle">
@@ -43,10 +44,12 @@
   <button type="button" class="quiet" data-open="tools" id="ownLink">My own archive</button>
 </section>
 
+<section id="welcome" aria-label="Welcome" hidden><p id="welcomeOver">The Family Altar of Testimonies</p><h2 id="welcomeTitle"></h2><div id="welcomeNames"></div><p id="welcomeCount"></p><button type="button" class="chip" id="welcomeGo">Go in</button></section>
+
 <section id="family" aria-labelledby="familyTitle" hidden>
   <header class="bar end"><button type="button" class="chip" id="searchAll">Search</button><button type="button" class="chip" data-open="tools" id="menu">Menu</button><button type="button" class="chip" id="lock">Lock</button></header>
   <div class="who"><h2 id="familyTitle">Our family</h2><p id="familyCount"></p></div>
-  <div id="groups"></div>
+  <div id="groups"><svg id="limbs" aria-hidden="true"></svg></div>
   <div id="empty" class="empty" hidden><p>This archive is empty. Record a testimony, or import a file you already have.</p><button type="button" class="solid" data-act="add">Record a testimony</button><button type="button" class="chip" data-act="import">Import a file</button></div>
 </section>
 
@@ -145,7 +148,7 @@
   <section class="store"><h3>Who can sign in</h3><ul id="memberList" class="rows"></ul></section>
   <form id="inviteForm" autocomplete="off"><p id="whoAmI" hidden>First, say which person you are.</p><label>Email<input id="memberMail" type="email" autocapitalize="none" spellcheck="false" maxlength="200" required></label><label>Whose email is it?<select id="memberWho" required></select></label>
     <label class="tick"><input type="checkbox" id="memberAdmin"> Also an admin, who can change everything</label><button type="submit" class="solid">Let them sign in</button></form>
-  <details><summary>Add or move a person</summary><p>This only puts a bubble on the site. To let someone sign in, use “Who can sign in” above.</p><form id="personForm" autocomplete="off"><label>Name<input id="newName" list="everyName" maxlength="120" required></label><datalist id="everyName"></datalist><label>Home, such as “Ada and Obi”<input id="newHome" list="homes" maxlength="80" required></label><datalist id="homes"></datalist>
+  <details><summary>Add or move a person</summary><p>This only puts a name on the tree. To let someone sign in, use “Who can sign in” above.</p><form id="personForm" autocomplete="off"><label>Name<input id="newName" list="everyName" maxlength="120" required></label><datalist id="everyName"></datalist><label>Home, such as “Ada and Obi”<input id="newHome" list="homes" maxlength="80" required></label><datalist id="homes"></datalist>
     <label class="tick"><input type="checkbox" id="newChild"> A child, whose parents add for them</label><button type="submit" class="solid">Save</button></form><div id="unusedBox" hidden><p>No testimonies and no email yet:</p><ul id="unusedList" class="rows"></ul></div></details>
   <section class="store" id="removedBox" hidden><h3>Removed testimonies</h3><ul id="removedList" class="rows"></ul></section>
 </div></dialog>
