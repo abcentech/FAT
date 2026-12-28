@@ -181,3 +181,4 @@ li:nth-child(odd)>.bubble{border-radius:44px 8px 44px 8px}li:nth-child(even)>.bu
 #treat.again{animation-name:dropagain}@keyframes dropagain{from{opacity:.2;transform:scale(.9)}}
 }
 @media(min-width:700px){.group ul{column-gap:90px}.bubble b{font-size:22px}}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}.line .x:disabled{opacity:.3}

@@ -247,6 +247,13 @@ async function admin(request, db, env, route, url, me) {
     if (one.child) await dropMembers(db, one.name);
     return {saved: one.name};
   }
+  if (route === 'PUT /admin/homes') {
+    // Only the order changes. A home the list doesn't name keeps its place after the ones it does.
+    const given = await body(request), homes = Array.isArray(given.homes) ? given.homes.slice(0, 200).map(String) : [];
+    if (!homes.length) refuse(400, 'Not understood.');
+    await changePeople(db, all => { const rank = p => { const i = homes.indexOf(p.group); return i < 0 ? homes.length : i; }; return all.map((p, i) => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]); });
+    return {saved: homes.length};
+  }
   if (route === 'DELETE /admin/person') {
     const name = url.searchParams.get('name') || '', had = (await peopleOf(db)).find(p => p.name === name) || refuse(404, 'That person is not on the list.');
     for (const n of [had.name, ...had.aka]) if (await db.prepare('SELECT id FROM records WHERE author = ? AND gone = 0').bind(n).first()) refuse(409, 'This person has testimonies, so they stay on the list.');

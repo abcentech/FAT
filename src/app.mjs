@@ -373,13 +373,7 @@ function take(news) {
   account.last = news.last; account.synced = Date.now();
 }
 const saveSnapshot = () => { const {me, rows, last} = account; return db?.snapshot.save({me, last, rows: [...rows.values()]}).catch(() => {}); };
-/** The signed-in person's household comes first, and they come first in it. */
-function myOrder() {
-  const {me} = account, home = me.people.find(p => p.name === me.person)?.group;
-  const place = p => p.name === me.person ? 0 : home && p.group === home ? 1 : 2;
-  return [...me.people].sort((a, b) => place(a) - place(b));
-}
-const accountView = () => ({kind: 'account', session: accountSession, me: account.me, records: [...account.rows.values()].map(x => x.record), people: myOrder()});
+const accountView = () => ({kind: 'account', session: accountSession, me: account.me, records: [...account.rows.values()].map(x => x.record), people: account.me.people});
 const mayChange = x => archive?.kind === 'account' && (account.me.admin || core.namesFor(account.me.person, account.me.people).some(p => p.name === x.author || p.aka.includes(x.author)));
 async function openAccount() {
   await reveal(accountView());
@@ -525,7 +519,7 @@ $('history').addEventListener('close', () => $('historyList').replaceChildren())
 
 // ---------- the admin page ----------
 
-function clearAdmin() { for (const id of ['memberList', 'removedList', 'memberWho', 'homes', 'everyName', 'unusedList']) $(id).replaceChildren(); }
+function clearAdmin() { for (const id of ['memberList', 'removedList', 'memberWho', 'homes', 'homeList', 'everyName', 'unusedList']) $(id).replaceChildren(); }
 async function openAdmin() {
   if (!$('admin').open) $('admin').showModal();
   const mine = turn, people = account.me.people, homes = [...new Set(people.map(p => p.group).filter(Boolean))];
@@ -533,6 +527,11 @@ async function openAdmin() {
   if (people.length && !account.me.person && !$('memberMail').value) { $('memberMail').value = account.me.email; $('memberAdmin').checked = true; }
   $('whoAmI').hidden = !people.length || !!account.me.person;
   $('everyName').replaceChildren(...people.map(p => new Option(p.name))); $('homes').replaceChildren(...homes.map(h => new Option(h))); $('needPeople').hidden = !!people.length; $('inviteForm').hidden = !people.length;
+  $('homesBox').hidden = homes.length < 2;
+  $('homeList').replaceChildren(...homes.map((h, i) => {
+    const li = el('li', 'entryrow line'), up = el('button', 'x', '↑'); up.type = 'button'; up.disabled = !i; up.setAttribute('aria-label', `Move ${h} up`); li.append(el('b', '', h), up);
+    up.addEventListener('click', async () => { up.disabled = true; const next = [...homes]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; try { await account.api.orderHomes(next); await sync(); await openAdmin(); } catch (err) { say(err); up.disabled = false; } }); return li;
+  }));
   const [members, removed] = await Promise.all([account.api.members(), account.api.removed()]);
   if (mine !== turn) return;
   $('memberList').replaceChildren(...members.map(m => {

@@ -155,6 +155,20 @@ test('the family list only grows from an import, and one person changes at a tim
   await boss.savePerson({name: 'Ada Sample', group: 'Ada and Ben', child: true}); await assert.rejects(eve.me(), refused(401));
 });
 
+test('an admin sets the order of the homes, and only an admin can', async () => {
+  const db = memoryD1(), svc = accountService(at, (url, o) => worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: db}));
+  await svc.askCode(OWNER); const {token} = await svc.signIn(OWNER, sent.get(OWNER)), boss = svc.with(token), homes = async who => [...new Set((await who.me()).people.map(p => p.group))];
+  await boss.importAll([], people); await boss.savePerson({name: 'Yan Sample', group: 'Yan and Zed', child: false}); await boss.savePerson({name: 'Wes Sample', group: 'Wes and Val', child: false});
+  const before = await homes(boss), all = (await boss.me()).people, next = [...before].reverse();
+  await boss.orderHomes(next); assert.deepEqual(await homes(boss), next);
+  assert.deepEqual((await boss.me()).people.map(p => JSON.stringify(p)).sort(), all.map(p => JSON.stringify(p)).sort());
+  await boss.orderHomes([before[1]]); assert.equal((await homes(boss))[0], before[1]); assert.equal((await boss.me()).people.length, all.length);
+  await assert.rejects(boss.orderHomes([]), refused(400));
+  await boss.invite('eve@example.com', 'Ada Sample', false); await svc.askCode('eve@example.com');
+  const eve = svc.with((await svc.signIn('eve@example.com', sent.get('eve@example.com'))).token);
+  await assert.rejects(eve.orderHomes(before), refused(403)); assert.equal((await homes(eve))[0], before[1]);
+});
+
 test('a testimony removed while a phone is still downloading does not stay on it', async () => {
   const pages = [{rows: [{id: 'a', ver: 1, record: rec(1, 'Ada Sample')}, {id: id(2), ver: 2, record: rec(2, 'Ada Sample')}], more: true}, {rows: [{id: id(2), ver: 3, record: null}], more: false}];
   const news = await accountService(at, async () => Response.json(pages.shift())).with('x').news();

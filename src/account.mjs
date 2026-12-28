@@ -44,6 +44,7 @@ export function accountService(address, fetcher = (...a) => fetch(...a)) {
         invite: (email, person, admin) => go('/admin/members', {method: 'PUT', body: {email, person, admin}}),
         uninvite: email => go('/admin/members?email=' + encodeURIComponent(email), {method: 'DELETE'}),
         savePerson: person => go('/admin/person', {method: 'PUT', body: person}),
+        orderHomes: homes => go('/admin/homes', {method: 'PUT', body: {homes}}),
         removePerson: name => go('/admin/person?name=' + encodeURIComponent(name), {method: 'DELETE'}),
         removed: async () => (await go('/admin/removed')).removed,
         async importAll(records, people, step = () => {}) {
