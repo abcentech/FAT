@@ -37,6 +37,8 @@
   <div id="empty" class="empty" hidden><p>This archive is empty. Record a testimony, or import a file you already have.</p><button type="button" class="solid" data-open="entry">Record a testimony</button><button type="button" class="chip" data-act="import">Import a file</button></div>
 </section>
 
+<button type="button" class="solid add" id="addHere" data-open="entry" hidden>Add a testimony</button>
+
 <section id="person" aria-labelledby="personName" hidden>
   <header class="bar"><button type="button" class="chip" id="back">← All family</button></header>
   <div class="who"><h2 id="personName" tabindex="-1"></h2><p id="personAlso"></p></div>
@@ -52,7 +54,7 @@
 <dialog id="reader" aria-labelledby="readTitle"><article>
   <header class="readbar"><button type="button" data-close>Close</button><span id="readPlace"></span><button type="button" id="prev" aria-label="Newer testimony">‹</button><button type="button" id="next" aria-label="Older testimony">›</button></header>
   <div id="readScroll"><p id="readMeta" class="meta"></p><h2 id="readTitle" tabindex="-1"></h2><p id="readWho" class="by"></p><div id="readText"></div><div id="readMore"></div>
-  <button type="button" class="solid" id="follow" data-open="followup" hidden>Add a follow-up</button></div>
+  <button type="button" class="solid" id="follow" data-open="followup" hidden>Add a follow-up</button><button type="button" class="link" id="takeOut" data-act="takeOut" hidden>Remove this testimony</button></div>
 </article></dialog>
 
 <dialog id="tools" class="sheet" aria-labelledby="toolsTitle"><div>
@@ -67,11 +69,13 @@
     <button type="button" class="row" data-act="import"><b>Import a file</b><span>A private archive or a backup</span></button>
     <button type="button" class="row" data-act="backup"><b>Save a backup</b><span>Opens only with your passphrase</span></button></div>
   <button type="button" class="row" data-act="family"><b>Make family file</b><span>Locks every testimony for this website</span></button>
+  <button type="button" class="row" data-open="setup" id="connect" hidden><b>Connect the shared database</b><span>For the owner, once. Then relatives can add</span></button>
   <section class="store"><h3>On this device</h3><p id="storeText"></p><button type="button" class="link" data-act="forget" id="forget" hidden>Remove the family copy</button><button type="button" class="link" data-act="erase" id="erase" hidden>Erase my own archive</button></section>
 </div></dialog>
 
 <dialog id="entry" class="sheet" aria-labelledby="entryTitle"><form id="entryForm" autocomplete="off">
   <header><h2 id="entryTitle">Record a testimony</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
+  <p id="entryWhere"></p>
   <label>Who is testifying?<input name="author" required maxlength="160" list="names"></label><datalist id="names"></datalist>
   <label>Title<input name="title" required maxlength="220"></label>
   <label>The testimony, in their own words<textarea name="originalText" rows="9" required></textarea></label>
@@ -96,8 +100,8 @@
 
 <dialog id="secret" class="sheet" aria-labelledby="secretTitle"><form id="secretForm" autocomplete="off">
   <header><h2 id="secretTitle">Open this backup</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
-  <p>Type the passphrase this backup was made with. It is used only on this device.</p>
-  <label>Passphrase<input id="secretWord" type="password" autocomplete="off" required></label><button type="submit" class="solid">Open</button>
+  <p id="secretHelp"></p>
+  <label>Passphrase<input id="secretWord" type="password" autocomplete="off" required></label><button type="submit" class="solid" id="secretGo">Open</button>
 </form></dialog>
 
 <dialog id="make" class="sheet" aria-labelledby="makeTitle"><form id="makeForm" autocomplete="off">
@@ -107,6 +111,16 @@
   <label><span id="makeLabel"></span><input id="makeTyped" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required></label>
   <button type="submit" class="solid" id="makeGo">Lock and download</button>
   <button type="button" class="link" id="makeOther"></button><button type="button" class="link" id="makeKeep" hidden>Keep our same words</button>
+</form></dialog>
+
+<dialog id="setup" class="sheet" aria-labelledby="setupTitle"><form id="setupForm" autocomplete="off">
+  <header><h2 id="setupTitle">Connect the shared database</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
+  <p>Do this once, as the owner. After it, everyone who opens the site with the six words can add testimonies.</p>
+  <label>Your six family words<input id="setupWords" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required></label>
+  <label>A new owner’s passphrase, 12 characters or more<input id="setupOwner" type="password" minlength="12" autocomplete="off" required></label>
+  <label>Type it again<input id="setupOwner2" type="password" autocomplete="off" required></label>
+  <p>The owner’s passphrase lets you remove any testimony. Write it on paper and don’t share it. It can’t be recovered.</p>
+  <button type="submit" class="solid" id="setupGo">Connect</button>
 </form></dialog>
 
 <dialog id="sure" class="sheet" aria-labelledby="sureTitle"><form id="sureForm"><h2 id="sureTitle"></h2><p id="sureText"></p><button type="submit" class="solid warn" id="sureGo"></button><button type="button" class="link" data-close>Keep it</button></form></dialog>

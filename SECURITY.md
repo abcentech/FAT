@@ -19,3 +19,10 @@
 - Anyone can download the locked file and keep it for ever. A phrase that leaks cannot be taken back: choose new words for the next file, but the old one stays in the history and still opens with the old words. The page lets a new file reuse words only after they have opened the file that is live.
 - Only the lock's own fields are readable. The size is rounded up to 64 KB, so it gives no exact count.
 - Anyone who has the words can read and copy everything. There are no separate accounts or per-person permissions.
+
+## The shared database
+
+- Off until `shared/online.json` names an address. The page's content policy then allows that one address and no other.
+- It holds locked testimonies and SHA-256 hashes of two tokens. It never receives the six words, the owner's passphrase or anything readable.
+- The six words are the only gate to reading and adding, so a leaked phrase opens both. See the table in `docs/DATABASE.md`.
+- The address, the code and the Worker's settings are public by design. There is no secret to keep in this repository.

@@ -1,6 +1,7 @@
 /** The page: what is on screen, what each button does, and which archive is open. */
 import * as core from './core.mjs';
 import {openDatabase} from './db.mjs';
+import {onlineDatabase, familyKeys, ownerToken, isOnlineId, newDeviceSecret, removerFor} from './online.mjs';
 import {createScene} from './scene.mjs';
 
 const $ = id => document.getElementById(id);
@@ -68,7 +69,7 @@ function present(next, {fresh = false} = {}) {
   $('familyTitle').textContent = archive.kind === 'own' ? 'My archive' : 'Our family';
   $('familyCount').textContent = archive.records.length ? `${many(archive.records.length)}. Tap a bubble to read.` : '';
   $('empty').hidden = !!archive.records.length; $('searchAll').hidden = !archive.records.length;
-  $('follow').hidden = archive.kind !== 'own';
+  $('follow').hidden = archive.kind !== 'own'; $('addHere').hidden = !shared.open;
   $('names').replaceChildren(...archive.everyone.map(p => new Option(p.name)));
   drawFamily(fresh);
   if (view.person === null) return;
@@ -77,6 +78,7 @@ function present(next, {fresh = false} = {}) {
   fillPerson();
 }
 
+let drawn = '';
 const bubbles = [], ruler = document.createElement('canvas').getContext('2d');
 /** The largest size at which a name fits inside its bubble without breaking a word. */
 function nameSize(name, d) {
@@ -90,6 +92,13 @@ function nameSize(name, d) {
   return 12;
 }
 function drawFamily(fresh) {
+  const now = archive.everyone.map(p => p.group + '|' + p.name).join('\n');
+  if (!fresh && now === drawn && bubbles.length === archive.everyone.length) {
+    // The same people, so only the numbers change and nobody jumps.
+    archive.everyone.forEach((p, i) => { bubbles[i].b.lastChild.textContent = many(p.count); });
+    return;
+  }
+  drawn = now;
   const groups = new Map();
   archive.everyone.forEach((p, i) => { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group).push({p, i}); });
   bubbles.length = 0;
@@ -206,6 +215,7 @@ function read(i, e) {
   $('readMeta').textContent = [x.category, x.recordType === 'compilation' ? 'Several testimonies' : ''].filter(Boolean).join(' · ');
   $('readTitle').textContent = x.title; $('readWho').textContent = `${x.author}, ${core.dateLabel(x)}`;
   $('readText').textContent = x.originalText; placeReader(i);
+  $('takeOut').hidden = !(shared.open && isOnlineId(x.id));
   const more = $('readMore'); more.replaceChildren();
   if (x.followups.length) { more.append(el('h3', '', 'What happened next')); for (const f of x.followups) { const box = el('div', 'later'); box.append(el('b', '', `${f.author || 'Family'}, ${core.readableDate(f.date)}`), el('p', '', f.text)); more.append(box); } }
   if (x.scriptures) more.append(el('p', '', 'Scriptures: ' + x.scriptures));
@@ -227,11 +237,11 @@ $('reader').addEventListener('keydown', e => { if (e.key === 'ArrowRight' && !$(
 // ---------- locking and the family phrase ----------
 
 function lockAll(message) {
-  turn++; archive = null; reading = -1; familyScroll = 0; view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []};
+  turn++; archive = null; Object.assign(shared, {keys: null, open: false, base: null, added: [], last: 0, pending: null}); reading = -1; familyScroll = 0; view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []};
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   for (const f of document.forms) f.reset();
   for (const id of ['groups', 'cards', 'years', 'names', 'category', 'personName', 'personAlso', 'count', 'familyCount']) $(id).replaceChildren();
-  $('query').value = ''; bubbles.length = 0; emptyReader(); typed(); toGate();
+  $('query').value = ''; bubbles.length = 0; drawn = ''; emptyReader(); typed(); toGate();
   if (message) notice(message);
 }
 /** Lights one small bubble for each phrase word as it is typed. */
@@ -267,7 +277,9 @@ $('gateForm').addEventListener('submit', async e => {
     if (scene) await wait(Math.max(0, 1150 - (performance.now() - began)));
     if (mine !== turn) return;
     $('phrase').value = '';
-    await reveal({kind: 'family', records: opened.records, people: opened.people});
+    shared.base = {records: opened.records, people: opened.people};
+    await reveal({kind: 'family', ...shared.base});
+    if (site.online) joinOnline(core.tidyPhrase(phrase));
   } catch (err) {
     if (mine !== turn) return;
     scene?.refuse(); core.wrongSecret(err) ? notice('Those words don’t open the archive. Check each word and its order.') : say(err);
@@ -279,6 +291,75 @@ async function reveal(next) {
   show('family'); scrollTo(0, 0); present(next, {fresh: true}); measure();
 }
 
+// ---------- what relatives add ----------
+
+const online = site.online ? onlineDatabase(site.online) : null;
+const shared = {keys: null, open: false, base: null, added: []};
+function deviceSecret() {
+  let s = null; try { s = localStorage.getItem('FAT_DEVICE'); if (!s) { s = newDeviceSecret(); localStorage.setItem('FAT_DEVICE', s); } } catch { s ||= deviceSecret.once ||= newDeviceSecret(); }
+  return s;
+}
+function showShared() {
+  const known = new Set(shared.base.records.map(x => x.id));
+  present({kind: 'family', people: shared.base.people, records: [...shared.base.records, ...shared.added.filter(x => !known.has(x.id))]});
+}
+/** Runs after the family is on screen: first what this phone last saw, then what is new. */
+async function joinOnline(phrase) {
+  const mine = turn;
+  try {
+    const keys = await familyKeys(phrase, site.online);
+    if (mine !== turn) return;
+    shared.keys = keys;
+    const kept = await db?.open('online', '', keys.key).then(s => s?.load()).catch(() => null);
+    if (mine !== turn) return;
+    shared.added = kept?.records || []; shared.last = Number(kept?.version) || 0;
+    if (shared.added.length) showShared();
+    if (!await online.ready()) return;
+    await catchUp();
+  } catch (err) { if (mine === turn && shared.keys) notice('What relatives added can’t be updated now. ' + err.message); }
+}
+async function catchUp() {
+  const mine = turn, news = await online.news(shared.keys, shared.last);
+  if (mine !== turn) return;
+  const gone = new Set([...news.gone, ...news.added.map(x => x.id)]);
+  shared.added = [...shared.added.filter(x => !gone.has(x.id)), ...news.added]; shared.last = news.last; shared.open = true;
+  showShared();
+  db?.replace('online', {records: shared.added, people: [], key: shared.keys.key, salt: new Uint8Array(16), iterations: 0, version: String(shared.last)}).catch(() => {});
+}
+async function removeShared(id) {
+  const theirs = await removerFor(deviceSecret(), id), title = view.hits[reading]?.title || '';
+  if (!await sure('Remove this testimony?', `“${title}” will be gone for the whole family, on every phone. It can’t be brought back.`, 'Remove it')) return;
+  const mine = turn;
+  try { await online.remove(shared.keys, id, theirs); }
+  catch (err) {
+    if (err.status !== 403) throw err;
+    const pass = await askSecret('Owner only', 'Another phone added this testimony. Only that phone or the owner of the site can remove it. Type the owner’s passphrase.', 'Remove it');
+    if (!pass) return;
+    try { await online.remove(shared.keys, id, await ownerToken(pass, site.online)); }
+    catch (again) { throw again.status === 403 ? Error('That isn’t the owner’s passphrase. Nothing was removed.') : again; }
+  }
+  if (mine !== turn) return;
+  if ($('reader').open) $('reader').close();
+  await catchUp(); notice('Removed for the whole family.');
+}
+$('setupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const phrase = core.tidyPhrase($('setupWords').value), pass = $('setupOwner').value, problem = core.phraseProblem(phrase, words), go = $('setupGo');
+  if (go.disabled) return;
+  if (problem) { notice(problem); return; }
+  if (pass.length < 12) { notice('Use an owner’s passphrase of at least 12 characters.'); return; }
+  if (pass !== $('setupOwner2').value) { notice('The two passphrases are not the same. Type them again.'); return; }
+  go.disabled = true; go.textContent = 'Connecting…';
+  try {
+    if (site.family) try { await core.openFamily(await readFamilyFile(), phrase); } catch (err) { throw core.wrongSecret(err) ? Error('Those aren’t the words that open the site. Check each word and its order.') : err; }
+    const [keys, owner] = await Promise.all([familyKeys(phrase, site.online), ownerToken(pass, site.online)]);
+    await online.setup(keys.token, owner);
+    $('setupForm').reset(); $('setup').close(); if ($('tools').open) $('tools').close();
+    if (archive?.kind === 'family' && shared.base) { shared.keys = keys; shared.last = 0; await catchUp(); }
+    notice('Connected. Everyone with the six words can now add testimonies.');
+  } catch (err) { say(err); } finally { go.disabled = false; go.textContent = 'Connect'; }
+});
+
 // ---------- my own archive ----------
 
 const ownSession = () => archive?.kind === 'own' ? archive.session : null;
@@ -287,10 +368,13 @@ async function ownState() { return {head: await db?.info('own').catch(() => null
 
 async function refreshTools() {
   const {head, old} = await ownState(), open = !!ownSession(), exists = !!(head || old);
+  $('toolsTitle').textContent = archive ? 'Menu' : 'My own archive';
   $('ownForm').hidden = open; $('ownTools').hidden = !open;
-  $('ownHelp').textContent = !db && !old ? 'This browser is not letting the site store anything, so a personal archive can’t be kept here.' : exists ? 'Type your own passphrase to open the archive you keep on this device.' : 'Keep testimonies of your own on this device. Choose a passphrase of 12 characters or more. It can’t be recovered if you lose it.';
+  $('ownHelp').textContent = !db && !old ? 'This browser is not letting the site store anything, so a personal archive can’t be kept here.' : exists ? 'Type your own passphrase to open your own archive, the one you keep on this device.' : 'You can also keep testimonies of your own on this device. Choose a passphrase of 12 characters or more. It can’t be recovered if you lose it.';
   $('own2Field').hidden = exists; $('own2').required = !exists; $('ownGo').textContent = exists ? 'Open my archive' : 'Create my archive'; $('ownGo').disabled = !db && !old;
   $('erase').hidden = !exists || !db; await storeText();
+  $('connect').hidden = true;
+  if (online) online.ready().then(ready => { $('connect').hidden = ready; }, () => {});
 }
 async function storeText() {
   const [f, o] = db ? await Promise.all([db.count('family'), db.count('own')]).catch(() => [0, 0]) : [0, 0];
@@ -350,18 +434,28 @@ const showSaved = saved => present({kind: 'own', session: archive.session, recor
 
 $('entryForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const session = ownSession(), button = e.currentTarget.querySelector('[type=submit]'), form = e.currentTarget;
-  if (!session || button.disabled) return;
-  if (session.readOnly) { notice('This phone has no room to save changes.'); return; }
-  button.disabled = true;
+  const session = ownSession(), button = e.currentTarget.querySelector('[type=submit]'), form = e.currentTarget, toFamily = !session && shared.open, mine = turn;
+  if (!session && !toFamily || button.disabled) return;
+  if (session?.readOnly) { notice('This phone has no room to save changes.'); return; }
+  button.disabled = true; const label = button.textContent; button.textContent = toFamily ? 'Adding…' : 'Saving…';
   try {
     const v = Object.fromEntries(new FormData(form));
     if (!v.mediaUrl && (v.mediaName || v.mediaType)) throw Error('Add the link to the photo, audio or document, or clear its name.');
-    const record = core.clean({...v, id: 'FAT-' + crypto.randomUUID(), recordType: v.compilation ? 'compilation' : 'testimony', media: v.mediaUrl ? [{type: v.mediaType || 'document', name: v.mediaName || 'Attachment', url: v.mediaUrl}] : []});
+    const record = core.clean({...v, id: (toFamily ? 'FAT-ADD-' : 'FAT-') + crypto.randomUUID(), recordType: v.compilation ? 'compilation' : 'testimony', media: v.mediaUrl ? [{type: v.mediaType || 'document', name: v.mediaName || 'Attachment', url: v.mediaUrl}] : []});
+    if (toFamily) {
+      // A retry sends the same ID, so a lost answer never makes a second copy.
+      if (shared.pending?.text === record.originalText && shared.pending.title === record.title) record.id = shared.pending.id;
+      shared.pending = {id: record.id, text: record.originalText, title: record.title};
+      const remover = await removerFor(deviceSecret(), record.id);
+      try { await online.add(shared.keys, record, remover); } catch (err) { if (mine !== turn) return; if (err.status !== 409) throw Error(err.message + ' Your words are still here.'); }
+      if (mine !== turn) return;
+      shared.pending = null; form.reset(); $('entry').close(); scene?.celebrate(innerWidth / 2, innerHeight * .45); notice('Added. The whole family can read it now.');
+      await catchUp(); return;
+    }
     const saved = await session.save(() => [record]);
     if (ownSession() !== session) return;
     form.reset(); $('entry').close(); if ($('tools').open) $('tools').close(); showSaved(saved); scene?.celebrate(innerWidth / 2, innerHeight * .45); notice('Testimony saved on this device.');
-  } catch (err) { say(err); } finally { button.disabled = false; }
+  } catch (err) { say(err); } finally { button.disabled = false; button.textContent = label; }
 });
 $('followForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -380,8 +474,9 @@ $('followForm').addEventListener('submit', async e => {
   } catch (err) { say(err); } finally { button.disabled = false; }
 });
 
-function askSecret() {
+function askSecret(title = 'Open this backup', help = 'Type the passphrase this backup was made with. It is used only on this device.', yes = 'Open') {
   return new Promise(ok => {
+    $('secretTitle').textContent = title; $('secretHelp').textContent = help; $('secretGo').textContent = yes;
     let answer = null; const d = $('secret'), f = $('secretForm');
     f.reset(); f.onsubmit = e => { e.preventDefault(); answer = $('secretWord').value; d.close(); };
     d.addEventListener('close', () => { f.reset(); ok(answer); }, {once: true}); d.showModal();
@@ -392,7 +487,7 @@ async function picked(input, use) {
   try {
     if (file.size > 12 * 1024 * 1024) throw Error('That file is too big. The most is 12 MB.');
     let raw = await file.text(), got;
-    try { got = await core.readPickedFile(raw, askSecret); } catch (err) { throw err instanceof SyntaxError ? Error('This is not a testimonies file.') : err; }
+    try { got = await core.readPickedFile(raw, () => askSecret()); } catch (err) { throw err instanceof SyntaxError ? Error('This is not a testimonies file.') : err; }
     if (got) await use(got);
   } catch (err) { say(err); } finally { input.value = ''; }
 }
@@ -455,6 +550,7 @@ function sure(title, text, yes) {
   });
 }
 const acts = {
+  async takeOut() { if (readingId) await removeShared(readingId); },
   import() { $('pickImport').click(); },
   async backup() {
     const session = ownSession(); if (!session) return;
@@ -463,7 +559,7 @@ const acts = {
     notice('Backup saved. It opens only with your passphrase.');
   },
   async family() { const session = ownSession(); if (session) startMake(await session.load()); else $('pickFamily').click(); },
-  async forget() { await db.remove('family'); await storeText(); notice('Removed. The site will fetch it again next time you open it.'); },
+  async forget() { await db.remove('family'); await db.remove('online'); await storeText(); notice('Removed. The site will fetch it again next time you open it.'); },
   async erase() {
     if (!await sure('Erase my own archive?', 'Every testimony you keep here on this device will be gone for good, with your passphrase. The family archive is not touched. Save a backup first if you may want them.', 'Erase for good')) return;
     await db.remove('own'); try { localStorage.removeItem(OLD_VAULT); } catch { /* no storage here */ }
@@ -477,6 +573,8 @@ document.addEventListener('click', async e => {
   if (b.dataset.act) { try { await acts[b.dataset.act](); } catch (err) { say(err); } return; }
   if (!b.dataset.open) return;
   if (b.dataset.open === 'tools') await refreshTools();
+  if (b.dataset.open === 'entry') $('entryWhere').textContent = ownSession() ? 'It is kept locked on this device.' : 'It is locked on this phone, then shared with everyone who has the six words.';
+  if (b.dataset.open === 'entry' && view.person) $('entryForm').elements.author.value ||= view.person;
   if (b.dataset.open === 'entry') $('entryForm').elements.submittedDate.value ||= core.lagosToday();
   if (!$(b.dataset.open).open) $(b.dataset.open).showModal();
 });
@@ -493,14 +591,14 @@ addEventListener('popstate', () => { if (view.person !== null) leavePerson(); })
 if (history.state?.person) history.replaceState(null, '');
 addEventListener('scroll', () => { if (!$('family').hidden) scene?.scroll(scrollY); }, {passive: true});
 addEventListener('resize', () => requestAnimationFrame(measure));
-document.fonts?.load('620 20px Fraunces').then(() => { if (archive && !view.person) drawFamily(false); }, () => {});
+document.fonts?.load('620 20px Fraunces').then(() => { if (archive && view.person === null) { drawn = ''; drawFamily(false); } }, () => {});
 for (const c of core.CATEGORIES) $('entryCategory').add(new Option(c, c));
 
 // ---------- start ----------
 
 const fewerMoves = matchMedia('(prefers-reduced-motion: reduce)');
 function startScene() {
-  if (!fewerMoves.matches) scene = createScene($('sky'), {onLost: () => { scene = null; motion(); if (archive) drawFamily(false); }});
+  if (!fewerMoves.matches) scene = createScene($('sky'), {onLost: () => { scene = null; motion(); drawn = ''; if (archive) drawFamily(false); }});
   motion();
 }
 function motion() { document.documentElement.classList.toggle('three', !!scene); document.documentElement.classList.toggle('calm', !scene); }

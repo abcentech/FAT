@@ -11,6 +11,7 @@ The site opens on a large soap bubble. A relative types the six-word family phra
 - `src/scene.mjs` draws the sky and the bubbles in 3D with WebGL2. There is no library, and it lowers its own resolution on slower phones.
 - Phones set to reduce motion, or that can't draw 3D, get a calm version with the same people and the same pages.
 - `src/db.mjs` keeps a locked copy in a database on each device, so later visits download nothing. See [docs/DATABASE.md](docs/DATABASE.md).
+- `src/online.mjs` and `online/` are the shared database, where relatives will add testimonies. It stays off until one is connected.
 - `src/core.mjs` holds the rules for records, dates, people, search and locking. `src/app.mjs` runs the page.
 
 **Sharing with the family**
@@ -43,7 +44,7 @@ Once open, each person is a bubble with their name and how many testimonies they
 
 ## Publishing
 
-`npm test` checks that no family records are in the repository, then runs the tests. `npm run build` makes `_site/`, which is the only thing published. To publish, open **Actions**, then **Publish to GitHub Pages**, then **Run workflow**. The published page carries a content policy that stops it contacting any server, and asks search engines not to list it.
+`npm test` checks that no family records are in the repository, then runs the tests. `npm run build` makes `_site/`, which is the only thing published. To publish, open **Actions**, then **Publish to GitHub Pages**, then **Run workflow**. The published page carries a content policy that stops it contacting any server except the family's shared database, once there is one, and asks search engines not to list it.
 
 **Going back to the page before this one:** it is commit `d7c32e6` in this history. Check it out on a new branch, copy the newest `shared/family.locked.json` onto it, push it to `main` and publish. Both versions open the same family file with the same words, and both can read each other's backups.
 
@@ -51,7 +52,7 @@ The words come from the [EFF large word list](https://www.eff.org/dice) (CC BY 3
 
 ## Limits you must understand
 
-This is a **working personal-device prototype**, NOT a hosted family application. There is no server account system, authenticated sharing, password recovery, team collaboration, Google Drive/Gmail sync, media upload, or independent security audit. Data is encrypted in the browser's database on each device. Losing the passphrase or browser data may permanently lose entries. Export encrypted backups frequently and verify that you can restore one.
+This is a **working personal-device prototype**, NOT a hosted family application. There are no accounts for each person, password recovery, Google Drive/Gmail sync, media upload, or independent security audit. Data is encrypted in the browser's database on each device. Losing the passphrase or browser data may permanently lose entries. Export encrypted backups frequently and verify that you can restore one.
 
 Do **not** deploy unlocked testimonies, commit Gmail messages, or copy identifiable children’s medical stories to this repository, and do not assume an encrypted local prototype provides secure multi-user permissions. If running a website version, use HTTPS and trusted devices.
 

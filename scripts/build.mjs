@@ -5,13 +5,20 @@ import {dirname, join} from 'node:path';
 import {FAMILY_FILE, lockedProblems} from './check-private.mjs';
 
 const read = path => readFileSync(path, 'utf8');
-export const ASSETS = ['app.css', 'icon.svg', 'fonts/fraunces.woff2', 'src/app.mjs', 'src/core.mjs', 'src/db.mjs', 'src/scene.mjs'];
-/** Only this site's own files may run, and the page may not contact any server. */
+export const ASSETS = ['app.css', 'icon.svg', 'fonts/fraunces.woff2', 'src/app.mjs', 'src/core.mjs', 'src/db.mjs', 'src/online.mjs', 'src/scene.mjs'];
+export const ONLINE_FILE = 'shared/online.json';
+/** Only this site's own files may run. The page may contact no server except the family's own database, when there is one. */
 export const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'";
+/** The one database the page may contact, once there is one. */
+export function onlineAddress(text) {
+  const {address = ''} = JSON.parse(text);
+  if (address && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.workers\.dev$/.test(address)) throw Error('The online database address is not one this site accepts.');
+  return address;
+}
 const hash = (...parts) => { const h = createHash('sha256'); for (const p of parts) h.update(p); return h.digest('hex').slice(0, 16); };
 
 /** Returns every published file as path → contents. */
-export function siteFiles({words = read('words/simple-words.txt'), family = existsSync(FAMILY_FILE) ? read(FAMILY_FILE).trim() : ''} = {}) {
+export function siteFiles({words = read('words/simple-words.txt'), family = existsSync(FAMILY_FILE) ? read(FAMILY_FILE).trim() : '', online = existsSync(ONLINE_FILE) ? onlineAddress(read(ONLINE_FILE)) : ''} = {}) {
   if (!/^([a-z]+\n)+$/.test(words)) throw Error('The word list holds something other than words.');
   const problems = family ? lockedProblems(family) : [];
   if (problems.length) throw Error('The family file is not safely locked: ' + problems.join(', '));
@@ -21,8 +28,8 @@ export function siteFiles({words = read('words/simple-words.txt'), family = exis
   for (const path of ASSETS) files[`${folder}/${path}`] = readFileSync(path);
   if (family) files[`${folder}/src/family.mjs`] = `export default ${JSON.stringify(family)};\n`;
   let page = read('index.html').replace(/(href|src)="(app\.css|icon\.svg|fonts\/[\w.]+|src\/[\w.]+)"/g, (_, a, p) => `${a}="${folder}/${p}"`);
-  page = page.replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${POLICY}">`)
-    .replace('<!--site-data-->', () => `<script type="application/json" id="site">${JSON.stringify({family: version})}</script>\n<script type="text/plain" id="phraseWords">${words}</script>`);
+  page = page.replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${POLICY}${online && `; connect-src ${online}`}">`)
+    .replace('<!--site-data-->', () => `<script type="application/json" id="site">${JSON.stringify({family: version, online})}</script>\n<script type="text/plain" id="phraseWords">${words}</script>`);
   files['index.html'] = page;
   files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
   return files;

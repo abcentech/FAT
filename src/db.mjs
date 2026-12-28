@@ -1,8 +1,8 @@
 /**
  * The database on each device: IndexedDB, with every testimony locked on its own.
  *
- * A shelf holds one archive: "family" (the shared one) or "own" (what a person records here). The page only calls the
- * functions below, so an online database can stand behind the same functions later (see docs/DATABASE.md).
+ * A shelf holds one archive: "family" (the shared file), "online" (what relatives added) or "own" (what a person
+ * records here). See docs/DATABASE.md.
  *
  *   shelves  {name, salt, iterations, check, people, version, legacy}   check opens only with the right words
  *   records  {shelf, ref, rev, iv, data}                                ref is random; nothing here can be read
@@ -10,7 +10,6 @@
 import {deriveKey, lock, unlock, random, toBase64, clean, cleanPeople} from './core.mjs';
 
 const NAME = 'fat-testimonies', CHECK = 'open';
-export const shelfNames = ['family', 'own'];
 
 const done = request => new Promise((ok, no) => { request.onsuccess = () => ok(request.result); request.onerror = () => no(request.error); });
 const finished = tx => new Promise((ok, no) => {

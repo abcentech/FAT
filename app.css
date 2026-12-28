@@ -46,6 +46,7 @@ main{position:relative}
 .bubble b{font-family:var(--show);font-variation-settings:"SOFT" 100;font-weight:620;font-size:var(--f);line-height:1.08;text-shadow:0 1px 3px rgb(12 6 40/.85),0 0 16px rgb(12 6 40/.8);max-width:100%}
 .bubble span{white-space:nowrap;font-size:13px;line-height:1.25;margin-top:4px;color:#f4f0ff;text-shadow:0 1px 3px rgb(12 6 40/.95),0 0 10px rgb(12 6 40/.8)}
 .three .layer{position:fixed;inset:0;overflow:clip;pointer-events:none}.three .bubble{position:absolute;left:0;top:0;will-change:transform;opacity:0;pointer-events:auto}
+.add{position:fixed;z-index:5;left:50%;bottom:max(18px,env(safe-area-inset-bottom));translate:-50% 0;box-shadow:0 10px 36px rgb(6 4 30/.55);white-space:nowrap}.at-gate .add{display:none}
 .empty{max-width:34ch;margin:22svh auto 0;text-align:center;display:grid;gap:14px;justify-items:center;padding:0 18px}
 
 /* one person */
