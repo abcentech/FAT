@@ -74,6 +74,7 @@ function present(next, {fresh = false} = {}) {
   $('familyTitle').textContent = archive.kind === 'own' ? 'My archive' : 'Our family';
   const me = archive.me?.person && archive.everyone.find(p => p.name === archive.me.person);
   $('familyCount').textContent = (me ? `Welcome, ${me.name.split(' ')[0]}. ` : '') + (archive.records.length ? `${many(archive.records.length)}${me ? ' to read.' : '. Tap a name to read.'}` : '');
+  $('oldCopy').hidden = !(service && archive.kind === 'family' && !archive.people.some(p => p.group));
   $('empty').hidden = !!archive.records.length || archive.kind === 'account'; $('searchAll').hidden = !archive.records.length;
   $('addHere').hidden = archive.kind !== 'account' || !(archive.me.admin || archive.me.mine.length); $('lock').textContent = archive.kind === 'account' ? 'Sign out' : 'Lock';
   $('names').replaceChildren(...archive.everyone.map(p => new Option(p.name)));
@@ -117,7 +118,10 @@ function drawFamily(fresh) {
       li.append(b); (p.child ? children : parents).append(li);
     }
     box.append(...[parents, children].filter(ul => ul.children.length));
-    if (!children.children.length) box.classList.add(members.length > 1 ? 'elders' : 'all');
+    // Two people are drawn as a couple only when the list gives them a home of their own.
+    const grown = members.filter(x => !x.p.child).length, couple = !!title && grown === 2 && (members.length > 2 || / (and|&) /i.test(title));
+    box.classList.add(couple ? 'couple' : 'plain');
+    if (!children.children.length) box.classList.add(couple ? 'elders' : members.length > 1 ? 'loose' : 'all');
     return box;
   }));
   measure();
@@ -134,13 +138,14 @@ function drawLimbs() {
   const path = (d, cls, at) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', 1); p.style.setProperty('--at', at); made.push(p); };
   const line = (d, cls, at) => { path(d, cls + ' glow', at); path(d, cls, at); path(d, cls + ' light', at); path(d, cls + ' sap', at); };
   const spot = n => { const g = n.offsetParent, face = parseFloat(getComputedStyle(n).getPropertyValue('--face')) || 60; return {x: g.offsetLeft + n.offsetLeft + n.offsetWidth / 2, y: g.offsetTop + n.offsetTop + face / 2, face}; };
+  if (!box.querySelector('.couple')) return svg.replaceChildren();
   const groups = [...box.querySelectorAll('.group')], elders = groups.find(g => g.classList.contains('elders')), from = elders ? spot(elders.querySelector('li')).y : 0;
   let low = from;
   for (const g of groups) {
     const at = g.style.getPropertyValue('--at') || '0s', h = g.querySelector('h3'), hx = h && g.offsetLeft + h.offsetLeft + h.offsetWidth / 2, hy = h && g.offsetTop + h.offsetTop, [ups, kids] = [...g.querySelectorAll('ul')].map(ul => [...ul.children].map(spot));
     if (g !== elders && h) { const x = hx, y = hy, y0 = Math.max(from, y - 64); low = Math.max(low, y0); if (Math.abs(x - mid) < 8) low = Math.max(low, y); else line(`M${mid} ${y0} C${mid} ${y - 8} ${x} ${y0 + 10} ${x} ${y + 4}`, 'limb', at); }
-    if (!ups?.length || g.classList.contains('all')) continue;
-    const a = ups[0], z = ups[1] && Math.abs(ups[1].y - a.y) < 20 ? ups[1] : a, x = (a.x + z.x) / 2;
+    if (!ups?.length || g.classList.contains('all') || g.classList.contains('loose')) continue;
+    const a = ups[0], z = ups[1] && g.classList.contains('couple') && Math.abs(ups[1].y - a.y) < 20 ? ups[1] : a, x = (a.x + z.x) / 2;
     if (h && g !== elders) line(`M${x} ${hy + h.offsetHeight - 4} L${x} ${a.y}`, 'twig', `calc(${at} + .35s)`);
     if (z !== a) line(`M${a.x} ${a.y} L${z.x} ${z.y}`, 'twig', `calc(${at} + .5s)`);
     for (const k of kids || []) line(`M${x} ${a.y} C${x} ${k.y - k.face / 2 - 6} ${k.x} ${k.y - k.face / 2 - 40} ${k.x} ${k.y}`, 'twig', `calc(${at} + .85s)`);
@@ -840,6 +845,7 @@ document.addEventListener('click', async e => {
 });
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d.id !== 'reader' && d.id !== 'entry' && d.id !== 'make' && d.id !== 'admin') d.close(); });
 $('tools').addEventListener('close', () => $('ownForm').reset());
+$('toMail').addEventListener('click', () => { lockAll(''); gateForms('mail'); placeOrb(); $('mail').focus(); });
 $('lock').addEventListener('click', () => archive?.kind === 'account' ? signOut() : lockAll('Locked.'));
 $('back').addEventListener('click', goBack);
 $('searchAll').addEventListener('click', () => { enterPerson('', -1); setTimeout(() => $('query').focus(), calm() ? 0 : 520); });

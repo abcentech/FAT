@@ -137,7 +137,7 @@ dialog[open]::backdrop{animation:fade .3s both}@keyframes fade{from{opacity:0}}
 .limb{stroke:#b57a42;stroke-width:8}#limbs .limb.glow{stroke:rgb(255 180 90/.17);stroke-width:20}.limb.light{stroke:rgb(255 226 170/.85);stroke-width:2}
 .twig{stroke:#d29a58;stroke-width:4}#limbs .twig.glow{stroke:rgb(255 200 120/.2);stroke-width:12}.twig.light{stroke:rgb(255 238 200/.9);stroke-width:1.4}
 #limbs .sap{display:none}#limbs .heart{fill:#ff7d92;stroke:#fff1d8;stroke-width:2}
-.group{position:relative;--face:62px}.group.elders,.group.all{grid-column:1/-1}.group.elders{--face:84px;width:min(300px,100%);margin:0 auto}
+.group{position:relative;--face:62px}.group.elders,.group.all,.group.loose{grid-column:1/-1}.loose ul{gap:20px 8px}#groups .loose li{flex:0 1 150px}@media(max-width:480px){#groups .loose li{flex-basis:calc(50% - 4px)}}#oldCopy{max-width:420px;margin:14px auto 6px;padding:14px 18px 16px;border-radius:20px;background:var(--glass);border:1px solid rgb(255 222 160/.5)}#oldCopy p{margin:0 0 12px;font-size:15px;line-height:1.4}.group.elders{--face:84px;width:min(300px,100%);margin:0 auto}
 .group h3{position:relative;z-index:1;width:max-content;max-width:100%;margin:0 auto 14px;padding:6px 14px 7px;text-align:center;font-size:15px;line-height:1.15;color:#3b1f10;border-radius:999px;background:linear-gradient(#ffe9b8,#f3bd6c);box-shadow:0 0 0 2px rgb(90 48 20/.55),0 8px 26px rgb(6 4 30/.5)}.elders h3{font-size:19px;padding:8px 20px 9px}
 .group ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 6px}
 .group ul.children{margin-top:30px;--face:50px}

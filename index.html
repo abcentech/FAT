@@ -40,7 +40,7 @@
     <div class="pill"><input id="phrase" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="200" required aria-describedby="phraseHelp"><button type="submit" id="phraseGo">Open</button></div>
     <p id="phraseHelp" class="help" aria-live="polite">Capitals and extra spaces don’t matter.</p>
   </form>
-  <button type="button" class="quiet" id="useWords" hidden>Use the six family words</button><button type="button" class="quiet" id="useMail" hidden>Use my email instead</button>
+  <button type="button" class="quiet" id="useWords" hidden>Open the older copy with the six words</button><button type="button" class="quiet" id="useMail" hidden>Use my email instead</button>
   <button type="button" class="quiet" data-open="tools" id="ownLink">My own archive</button>
 </section>
 
@@ -48,7 +48,7 @@
 
 <section id="family" aria-labelledby="familyTitle" hidden>
   <header class="bar end"><button type="button" class="chip" id="searchAll">Search</button><button type="button" class="chip" data-open="tools" id="menu">Menu</button><button type="button" class="chip" id="lock">Lock</button></header>
-  <div class="who"><h2 id="familyTitle">Our family</h2><p id="familyCount"></p></div>
+  <div class="who"><h2 id="familyTitle">Our family</h2><p id="familyCount"></p><div id="oldCopy" hidden><p>This is the older copy, without the family tree or the newest testimonies. They open when you sign in with your email.</p><button type="button" class="solid" id="toMail">See the family tree</button></div></div>
   <div id="groups"><svg id="limbs" aria-hidden="true"></svg></div>
   <div id="empty" class="empty" hidden><p>This archive is empty. Record a testimony, or import a file you already have.</p><button type="button" class="solid" data-act="add">Record a testimony</button><button type="button" class="chip" data-act="import">Import a file</button></div>
 </section>
