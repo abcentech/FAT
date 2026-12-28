@@ -145,14 +145,14 @@
   <section class="store"><h3>Who can sign in</h3><ul id="memberList" class="rows"></ul></section>
   <form id="inviteForm" autocomplete="off"><p id="whoAmI" hidden>First, say which person you are.</p><label>Email<input id="memberMail" type="email" autocapitalize="none" spellcheck="false" maxlength="200" required></label><label>Whose email is it?<select id="memberWho" required></select></label>
     <label class="tick"><input type="checkbox" id="memberAdmin"> Also an admin, who can change everything</label><button type="submit" class="solid">Let them sign in</button></form>
-  <details><summary>Add or move a person</summary><form id="personForm" autocomplete="off"><label>Name<input id="newName" list="everyName" maxlength="120" required></label><datalist id="everyName"></datalist><label>Home<input id="newHome" list="homes" maxlength="80" required></label><datalist id="homes"></datalist>
+  <details><summary>Add or move a person</summary><p>This only puts a bubble on the site. To let someone sign in, use “Who can sign in” above.</p><form id="personForm" autocomplete="off"><label>Name<input id="newName" list="everyName" maxlength="120" required></label><datalist id="everyName"></datalist><label>Home, such as “Ada and Obi”<input id="newHome" list="homes" maxlength="80" required></label><datalist id="homes"></datalist>
     <label class="tick"><input type="checkbox" id="newChild"> A child, whose parents add for them</label><button type="submit" class="solid">Save</button></form><div id="unusedBox" hidden><p>No testimonies and no email yet:</p><ul id="unusedList" class="rows"></ul></div></details>
   <section class="store" id="removedBox" hidden><h3>Removed testimonies</h3><ul id="removedList" class="rows"></ul></section>
 </div></dialog>
 
 <dialog id="sure" class="sheet" aria-labelledby="sureTitle"><form id="sureForm"><h2 id="sureTitle"></h2><p id="sureText"></p><button type="submit" class="solid warn" id="sureGo"></button><button type="button" class="link" data-close>Keep it</button></form></dialog>
 
-<input type="file" id="pickImport" accept=".json,application/json" hidden><input type="file" id="pickPrivate" accept=".json,application/json" hidden><input type="file" id="pickFamily" accept=".json,application/json" hidden>
+<input type="file" id="pickImport" accept=".json,application/json" hidden><input type="file" id="pickPrivate" hidden><input type="file" id="pickFamily" accept=".json,application/json" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="empty">This page needs JavaScript to unlock the testimonies on your device.</p></noscript>
 <!--site-data-->

@@ -542,6 +542,7 @@ $('inviteForm').addEventListener('submit', e => { e.preventDefault(); during(e.c
 }); });
 $('personForm').addEventListener('submit', e => { e.preventDefault(); during(e.currentTarget, 'Adding…', async () => {
   const name = $('newName').value.trim().replace(/\s+/g, ' '), group = $('newHome').value.trim(), child = $('newChild').checked, had = account.me.people.find(p => p.name.toLowerCase() === name.toLowerCase());
+  if (/@/.test(name + group)) throw Error('That looks like an email. Put it under “Who can sign in” instead, and choose whose it is.');
   if (had && !await sure('Change this person?', `${had.name} will be ${child ? 'a child' : 'an adult'} in “${group}”.` + (child && !had.child ? ' Their own sign-in stops.' : ''), 'Change')) return;
   await account.api.savePerson({name: had?.name || name, group, child});
   $('personForm').reset(); await sync(); await openAdmin(); notice(`${had?.name || name} was ${had ? 'changed' : 'added'}.`);
