@@ -1,6 +1,6 @@
-# The family's shared database
+# The family's service
 
-A small service that keeps locked testimonies added by relatives. It can't read them. How it works and who can do what is in [docs/DATABASE.md](../docs/DATABASE.md).
+It signs relatives in with an emailed code, keeps the testimonies, and checks who may change what. How it works and who can do what is in [docs/DATABASE.md](../docs/DATABASE.md).
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/abcentech/FAT/tree/main/online)
 

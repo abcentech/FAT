@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  "keep_vars": true,
   "vars": {"SITES": "https://abcentech.github.io"},
   "d1_databases": [{"binding": "DB", "database_name": "family-altar-database"}]
 }

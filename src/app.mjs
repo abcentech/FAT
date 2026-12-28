@@ -1,7 +1,7 @@
 /** The page: what is on screen, what each button does, and which archive is open. */
 import * as core from './core.mjs';
 import {openDatabase} from './db.mjs';
-import {onlineDatabase, familyKeys, ownerToken, isOnlineId, newDeviceSecret, removerFor} from './online.mjs';
+import {accountService} from './account.mjs';
 import {createScene} from './scene.mjs';
 
 const $ = id => document.getElementById(id);
@@ -56,7 +56,7 @@ function placeOrb() {
 }
 function toGate() {
   show('gate');
-  $('gateForm').hidden = !site.family;
+  gateForms();
   scrollTo(0, 0);
   const r = $('orb').getBoundingClientRect();
   scene?.clear(); scene?.gate(r.left + r.width / 2, r.top + r.height / 2, r.width / 2);
@@ -64,12 +64,13 @@ function toGate() {
 
 /** Shows an opened archive. `fresh` plays the bubble bursting and everyone floating out. */
 function present(next, {fresh = false} = {}) {
-  archive = {...next, everyone: core.peopleIn(next.records, next.people)};
+  archive = {...next, everyone: core.peopleIn(next.records, next.people, next.kind === 'account')};
   archive.index = core.buildIndex(archive.records, archive.everyone);
   $('familyTitle').textContent = archive.kind === 'own' ? 'My archive' : 'Our family';
-  $('familyCount').textContent = archive.records.length ? `${many(archive.records.length)}. Tap a bubble to read.` : '';
-  $('empty').hidden = !!archive.records.length; $('searchAll').hidden = !archive.records.length;
-  $('follow').hidden = archive.kind !== 'own'; $('addHere').hidden = !shared.open;
+  const me = archive.me?.person && archive.everyone.find(p => p.name === archive.me.person);
+  $('familyCount').textContent = (me ? `Welcome, ${me.name.split(' ')[0]}. ` : '') + (archive.records.length ? `${many(archive.records.length)}${me ? ' to read.' : '. Tap a bubble to read.'}` : '');
+  $('empty').hidden = !!archive.records.length || archive.kind === 'account'; $('searchAll').hidden = !archive.records.length;
+  $('addHere').hidden = archive.kind !== 'account' || !(archive.me.admin || archive.me.mine.length); $('lock').textContent = archive.kind === 'account' ? 'Sign out' : 'Lock';
   $('names').replaceChildren(...archive.everyone.map(p => new Option(p.name)));
   drawFamily(fresh);
   if (view.person === null) return;
@@ -84,18 +85,18 @@ const bubbles = [], ruler = document.createElement('canvas').getContext('2d');
 function nameSize(name, d) {
   ruler.font = '620 100px Fraunces, Georgia, serif';
   const parts = name.replace(/-/g, '- ').split(' '), width = t => ruler.measureText(t).width / 100;
-  for (let f = 25; f > 12; f -= .5) {
+  for (let f = 25; f > 11; f -= .5) {
     let lines = 1, line = '';
     for (const w of parts) { const next = line ? line + (line.endsWith('-') ? '' : ' ') + w : w; if (line && width(next) * f > d * .77) { lines++; line = w; } else line = next; }
-    if (Math.max(...parts.map(width)) * f <= d * .77 && lines * f * 1.08 + 20 <= d * (lines > 3 ? .8 : .7)) return f;
+    if (Math.max(...parts.map(width)) * f <= d * .77 && lines * f * 1.08 + 20 <= d * (lines > 3 ? .74 : .7)) return f;
   }
-  return 12;
+  return 11;
 }
 function drawFamily(fresh) {
-  const now = archive.everyone.map(p => p.group + '|' + p.name).join('\n');
+  const now = archive.everyone.map(p => p.group + '|' + p.name + '|' + p.child).join('\n');
   if (!fresh && now === drawn && bubbles.length === archive.everyone.length) {
     // The same people, so only the numbers change and nobody jumps.
-    archive.everyone.forEach((p, i) => { bubbles[i].b.lastChild.textContent = many(p.count); });
+    archive.everyone.forEach(p => { bubbles.find(x => x.name === p.name).b.lastChild.textContent = p.count ? many(p.count) : 'None yet'; });
     return;
   }
   drawn = now;
@@ -103,22 +104,23 @@ function drawFamily(fresh) {
   archive.everyone.forEach((p, i) => { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group).push({p, i}); });
   bubbles.length = 0;
   $('groups').replaceChildren(...[...groups].map(([title, members]) => {
-    const box = el('div', 'group'), ul = el('ul');
+    const box = el('div', 'group'), parents = el('ul'), children = el('ul', 'children');
     if (title) box.append(el('h3', '', title));
+    const older = members.filter(x => !x.p.child).length;
     for (const {p, i} of members) {
       const li = el('li'), b = el('button', 'bubble'), hue = HUES[i % HUES.length];
-      const d = Math.round(Math.min(164, 122 + 5.5 * Math.log2(p.count + 1) + (members.length <= 2 ? 14 : 0)));
+      const d = Math.round(p.child ? Math.min(132, 100 + 4.5 * Math.log2(p.count + 1)) : Math.min(164, 122 + 5.5 * Math.log2(p.count + 1) + (older <= 2 ? 14 : 0)));
       li.style.setProperty('--d', d + 'px'); li.style.setProperty('--h', hue); li.style.setProperty('--f', nameSize(p.name, d) + 'px');
-      b.type = 'button'; b.append(el('b', '', p.name), el('span', '', many(p.count)));
+      b.type = 'button'; b.append(el('b', '', p.name), el('span', '', p.count ? many(p.count) : 'None yet'));
       if (p.also) b.title = p.also;
       const n = bubbles.push({li, b, r: d / 2, hue, seed: (i * .618034 + .11) % 1, name: p.name}) - 1;
       b.addEventListener('click', () => enterPerson(p.name, n));
       b.addEventListener('pointerdown', () => scene?.press(n, true));
       for (const e of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(e, () => scene?.press(n, false));
       b.addEventListener('focus', () => { if (scene && b.matches(':focus-visible')) li.scrollIntoView({block: 'center', behavior: 'smooth'}); });
-      const layer = el('div', 'layer'); layer.append(b); li.append(layer); ul.append(li);
+      const layer = el('div', 'layer'); layer.append(b); li.append(layer); (p.child ? children : parents).append(li);
     }
-    box.append(ul); return box;
+    box.append(...[parents, children].filter(ul => ul.children.length)); return box;
   }));
   if (!scene) return;
   scene.people(bubbles.map(x => ({r: x.r, hue: x.hue, seed: x.seed, place: (px, py, s, a) => {
@@ -140,7 +142,7 @@ function measure() {
 }
 
 /* The phone's Back button comes back to the family instead of leaving and locking. The address never holds a name. */
-function enterPerson(name, n) {
+function enterPerson(name, n, then) {
   if (view.person !== null) return;
   if (!history.state?.person) history.pushState({person: true}, '');
   familyScroll = scrollY;
@@ -148,7 +150,7 @@ function enterPerson(name, n) {
   $('query').value = '';
   scene?.dive(n ?? -1);
   const mine = turn; $('family').classList.add('leaving');
-  setTimeout(() => { if (mine !== turn || view.person !== name) return; show('person'); scrollTo(0, 0); fillPerson(); $('personName').focus({preventScroll: true}); }, calm() ? 0 : 430);
+  setTimeout(() => { if (mine !== turn || view.person !== name) return; show('person'); scrollTo(0, 0); fillPerson(); $('personName').focus({preventScroll: true}); then?.(); }, calm() ? 0 : 430);
 }
 function leavePerson() {
   if (view.person === null) return;
@@ -215,7 +217,8 @@ function read(i, e) {
   $('readMeta').textContent = [x.category, x.recordType === 'compilation' ? 'Several testimonies' : ''].filter(Boolean).join(' · ');
   $('readTitle').textContent = x.title; $('readWho').textContent = `${x.author}, ${core.dateLabel(x)}`;
   $('readText').textContent = x.originalText; placeReader(i);
-  $('takeOut').hidden = !(shared.open && isOnlineId(x.id));
+  const own = archive.kind === 'own', change = archive.kind === 'account' && mayChange(x);
+  $('follow').hidden = !own && !change; for (const id of ['edit', 'takeOut', 'earlier']) $(id).hidden = !change;
   const more = $('readMore'); more.replaceChildren();
   if (x.followups.length) { more.append(el('h3', '', 'What happened next')); for (const f of x.followups) { const box = el('div', 'later'); box.append(el('b', '', `${f.author || 'Family'}, ${core.readableDate(f.date)}`), el('p', '', f.text)); more.append(box); } }
   if (x.scriptures) more.append(el('p', '', 'Scriptures: ' + x.scriptures));
@@ -237,7 +240,7 @@ $('reader').addEventListener('keydown', e => { if (e.key === 'ArrowRight' && !$(
 // ---------- locking and the family phrase ----------
 
 function lockAll(message) {
-  turn++; archive = null; Object.assign(shared, {keys: null, open: false, base: null, added: [], last: 0, pending: null}); reading = -1; familyScroll = 0; view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []};
+  turn++; archive = null; Object.assign(account, {token: '', api: null, me: null, rows: new Map(), last: 0, synced: 0}); drafts.clear(); editing = ''; shown = {}; followed = null; mailTo = ''; clearAdmin(); for (const id of ['signedAs', 'codeLabel', 'sureTitle', 'sureText', 'wroteOn', 'entryWho', 'treatWho', 'treatTitle', 'treatText', 'historyList', 'toast']) $(id).replaceChildren(); $('treatRead').onclick = null; reading = -1; familyScroll = 0; view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []};
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   for (const f of document.forms) f.reset();
   for (const id of ['groups', 'cards', 'years', 'names', 'category', 'personName', 'personAlso', 'count', 'familyCount']) $(id).replaceChildren();
@@ -277,9 +280,7 @@ $('gateForm').addEventListener('submit', async e => {
     if (scene) await wait(Math.max(0, 1150 - (performance.now() - began)));
     if (mine !== turn) return;
     $('phrase').value = '';
-    shared.base = {records: opened.records, people: opened.people};
-    await reveal({kind: 'family', ...shared.base});
-    if (site.online) joinOnline(core.tidyPhrase(phrase));
+    await reveal({kind: 'family', records: opened.records, people: opened.people});
   } catch (err) {
     if (mine !== turn) return;
     scene?.refuse(); core.wrongSecret(err) ? notice('Those words don’t open the archive. Check each word and its order.') : say(err);
@@ -291,90 +292,294 @@ async function reveal(next) {
   show('family'); scrollTo(0, 0); present(next, {fresh: true}); measure();
 }
 
-// ---------- what relatives add ----------
+// ---------- signing in with an emailed code ----------
 
-const online = site.online ? onlineDatabase(site.online) : null;
-const shared = {keys: null, open: false, base: null, added: []};
-function deviceSecret() {
-  let s = null; try { s = localStorage.getItem('FAT_DEVICE'); if (!s) { s = newDeviceSecret(); localStorage.setItem('FAT_DEVICE', s); } } catch { s ||= deviceSecret.once ||= newDeviceSecret(); }
-  return s;
+const service = site.online ? accountService(site.online) : null;
+const account = {token: '', api: null, me: null, rows: new Map(), last: 0, synced: 0};
+const SESSION = 'FAT_SESSION';
+const keep = {
+  get() { try { return JSON.parse(localStorage.getItem(SESSION)) || null; } catch { return null; } },
+  set(v) { try { v ? localStorage.setItem(SESSION, JSON.stringify(v)) : localStorage.removeItem(SESSION); } catch { /* no storage here: signed in until the page closes */ } },
+};
+let gateMode = service ? 'mail' : 'words', mailTo = '';
+/** Shows the one form that fits: email, code, the six words, or none while a signed-in person's page opens. */
+function gateForms(mode = gateMode) {
+  gateMode = mode;
+  $('mailForm').hidden = mode !== 'mail'; $('codeForm').hidden = mode !== 'code'; $('gateForm').hidden = mode !== 'words' || !site.family; $('gateNote').hidden = mode !== 'opening';
+  $('useWords').hidden = !(service && site.family && mode === 'mail'); $('useMail').hidden = !(service && mode === 'words');
+  const own = !!oldVault() || ownHere; $('ownLink').hidden = mode === 'opening' || !!service && !own;
 }
-function showShared() {
-  const known = new Set(shared.base.records.map(x => x.id));
-  present({kind: 'family', people: shared.base.people, records: [...shared.base.records, ...shared.added.filter(x => !known.has(x.id))]});
-}
-/** Runs after the family is on screen: first what this phone last saw, then what is new. */
-async function joinOnline(phrase) {
-  const mine = turn;
-  try {
-    const keys = await familyKeys(phrase, site.online);
-    if (mine !== turn) return;
-    shared.keys = keys;
-    const kept = await db?.open('online', '', keys.key).then(s => s?.load()).catch(() => null);
-    if (mine !== turn) return;
-    shared.added = kept?.records || []; shared.last = Number(kept?.version) || 0;
-    if (shared.added.length) showShared();
-    if (!await online.ready()) return;
-    await catchUp();
-  } catch (err) { if (mine === turn && shared.keys) notice('What relatives added can’t be updated now. ' + err.message); }
-}
-async function catchUp() {
-  const mine = turn, news = await online.news(shared.keys, shared.last);
-  if (mine !== turn) return;
-  const gone = new Set([...news.gone, ...news.added.map(x => x.id)]);
-  shared.added = [...shared.added.filter(x => !gone.has(x.id)), ...news.added]; shared.last = news.last; shared.open = true;
-  showShared();
-  db?.replace('online', {records: shared.added, people: [], key: shared.keys.key, salt: new Uint8Array(16), iterations: 0, version: String(shared.last)}).catch(() => {});
-}
-async function removeShared(id) {
-  const theirs = await removerFor(deviceSecret(), id), title = view.hits[reading]?.title || '';
-  if (!await sure('Remove this testimony?', `“${title}” will be gone for the whole family, on every phone. It can’t be brought back.`, 'Remove it')) return;
-  const mine = turn;
-  try { await online.remove(shared.keys, id, theirs); }
-  catch (err) {
-    if (err.status !== 403) throw err;
-    const pass = await askSecret('Owner only', 'Another phone added this testimony. Only that phone or the owner of the site can remove it. Type the owner’s passphrase.', 'Remove it');
-    if (!pass) return;
-    try { await online.remove(shared.keys, id, await ownerToken(pass, site.online)); }
-    catch (again) { throw again.status === 403 ? Error('That isn’t the owner’s passphrase. Nothing was removed.') : again; }
-  }
-  if (mine !== turn) return;
-  if ($('reader').open) $('reader').close();
-  await catchUp(); notice('Removed for the whole family.');
-}
-$('setupForm').addEventListener('submit', async e => {
+let ownHere = false;
+
+$('mailForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const phrase = core.tidyPhrase($('setupWords').value), pass = $('setupOwner').value, problem = core.phraseProblem(phrase, words), go = $('setupGo');
-  if (go.disabled) return;
-  if (problem) { notice(problem); return; }
-  if (pass.length < 12) { notice('Use an owner’s passphrase of at least 12 characters.'); return; }
-  if (pass !== $('setupOwner2').value) { notice('The two passphrases are not the same. Type them again.'); return; }
-  go.disabled = true; go.textContent = 'Connecting…';
+  const email = $('mail').value.trim().toLowerCase(), go = $('mailGo');
+  if (busy) return;
+  busy = true; go.disabled = true; go.textContent = 'Sending…'; scene?.working(true);
   try {
-    if (site.family) try { await core.openFamily(await readFamilyFile(), phrase); } catch (err) { throw core.wrongSecret(err) ? Error('Those aren’t the words that open the site. Check each word and its order.') : err; }
-    const [keys, owner] = await Promise.all([familyKeys(phrase, site.online), ownerToken(pass, site.online)]);
-    await online.setup(keys.token, owner);
-    $('setupForm').reset(); $('setup').close(); if ($('tools').open) $('tools').close();
-    if (archive?.kind === 'family' && shared.base) { shared.keys = keys; shared.last = 0; await catchUp(); }
-    notice('Connected. Everyone with the six words can now add testimonies.');
-  } catch (err) { say(err); } finally { go.disabled = false; go.textContent = 'Connect'; }
+    await service.askCode(email);
+    mailTo = email; $('codeLabel').textContent = `Type the code sent to ${email}`; $('code').value = ''; gateForms('code'); placeOrb(); $('code').focus();
+  } catch (err) { scene?.refuse(); say(err); } finally { busy = false; go.disabled = false; go.textContent = 'Send code'; scene?.working(false); }
 });
+$('code').addEventListener('input', () => scene?.words(Math.min(6, $('code').value.replace(/\D/g, '').length)));
+$('codeForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const go = $('codeGo'), code = $('code').value.replace(/\D/g, '');
+  if (busy) return;
+  if (code.length < 4) { scene?.refuse(); notice('Type the whole code from the email.'); return; }
+  busy = true; go.disabled = true; go.textContent = 'Opening…'; $('code').blur(); scene?.working(true);
+  const mine = turn;
+  try {
+    const {token, me} = await service.signIn(mailTo, code);
+    if (mine !== turn) return;
+    Object.assign(account, {token, api: service.with(token), me, rows: new Map(), last: 0});
+    const news = await account.api.news();
+    if (mine !== turn) return;
+    keep.set({token, email: me.email}); take(news); saveSnapshot();
+    $('code').value = $('mail').value = ''; gateMode = 'mail';
+    await openAccount();
+  } catch (err) { if (mine === turn) { account.token = ''; scene?.refuse(); scene?.words(0); say(err); } }
+  finally { busy = false; go.disabled = false; go.textContent = 'Open'; if (!archive) scene?.working(false); }
+});
+$('otherMail').addEventListener('click', () => { scene?.words(0); gateForms('mail'); placeOrb(); });
+$('useWords').addEventListener('click', () => { gateForms('words'); placeOrb(); }); $('useMail').addEventListener('click', () => { scene?.words(0); gateForms('mail'); placeOrb(); });
+
+function take(news) {
+  for (const id of news.gone) account.rows.delete(id);
+  for (const x of news.changed) account.rows.set(x.record.id, x);
+  account.last = news.last; account.synced = Date.now();
+}
+const saveSnapshot = () => { const {me, rows, last} = account; return db?.snapshot.save({me, last, rows: [...rows.values()]}).catch(() => {}); };
+/** The signed-in person's household comes first, and they come first in it. */
+function myOrder() {
+  const {me} = account, home = me.people.find(p => p.name === me.person)?.group;
+  const place = p => p.name === me.person ? 0 : home && p.group === home ? 1 : 2;
+  return [...me.people].sort((a, b) => place(a) - place(b));
+}
+const accountView = () => ({kind: 'account', session: accountSession, me: account.me, records: [...account.rows.values()].map(x => x.record), people: myOrder()});
+const mayChange = x => archive?.kind === 'account' && (account.me.admin || core.namesFor(account.me.person, account.me.people).some(p => p.name === x.author || p.aka.includes(x.author)));
+async function openAccount() {
+  await reveal(accountView());
+  const mine = turn; setTimeout(() => { if (mine === turn) treat(); }, calm() ? 500 : 2600);
+}
+/** Brings in what changed since this phone last looked. */
+async function sync() {
+  const mine = turn, {api} = account;
+  if (!api) return;
+  const [me, news] = await Promise.all([api.me(), api.news(account.last)]);
+  if (mine !== turn || account.api !== api) return;
+  const same = JSON.stringify(me) === JSON.stringify(account.me) && !news.changed.length && !news.gone.length;
+  account.me = me; take(news);
+  if (!same) { saveSnapshot(); if (archive?.kind === 'account') present(accountView()); }
+}
+function syncQuietly() {
+  sync().catch(err => {
+    if (err.status !== 401) notice(err.message + ' You are reading what this phone last saw.');
+    // Never take away words that someone is still writing.
+    else if ($('entry').open || $('followup').open || drafts.size) notice('You were signed out. Copy the words you have not saved, then sign in again.');
+    else signedOut('Please sign in again.');
+  });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && archive?.kind === 'account' && Date.now() - account.synced > 60000) syncQuietly(); });
+/** Saves through the service, with the same shape as the archive kept on this device. */
+const accountSession = {
+  load: async () => accountView(),
+  async save(change, {base: started} = {}) {
+    const {api} = account;
+    for (const record of change(accountView().records)) {
+      const base = started || account.rows.get(record.id)?.ver || 0;
+      try { await api.save(record, base); }
+      catch (err) {
+        if (err.status !== 409) throw err;
+        await sync().catch(() => {});
+        // A new testimony whose first answer was lost is already there, so this becomes a change to it.
+        const there = account.rows.get(record.id); if (base || !there) throw err;
+        await api.save(record, there.ver);
+      }
+    }
+    await sync().catch(() => {});
+    return accountView();
+  },
+};
+/** Opens straight away for someone who is still signed in on this phone. */
+async function comeBack() {
+  const had = service && keep.get(); if (!had?.token) return;
+  const mine = turn; Object.assign(account, {token: had.token, api: service.with(had.token)});
+  gateForms('opening'); scene?.working(true);
+  const kept = await db?.snapshot.load().catch(() => null);
+  if (mine !== turn) return;
+  if (kept?.me?.email === had.email) { Object.assign(account, {me: {...kept.me, people: core.cleanPeople(kept.me.people)}, last: kept.last, rows: new Map(kept.rows.map(x => [x.record.id, x]))}); gateMode = 'mail'; await wait(scene ? 700 : 0); if (mine === turn) await openAccount(); syncQuietly(); return; }
+  try { const [me, news] = await Promise.all([account.api.me(), account.api.news()]); if (mine !== turn) return; account.me = me; take(news); saveSnapshot(); gateMode = 'mail'; await openAccount(); }
+  catch (err) { if (mine !== turn) return; if (err.status === 401) keep.set(null); scene?.working(false); gateForms('mail'); placeOrb(); err.status === 401 ? notice('Please sign in again.') : say(err); }
+}
+function signedOut(message) {
+  // Another tab may belong to the next person by now, so only this tab's own sign-in is cleared.
+  if (!keep.get() || keep.get().token === account.token) { keep.set(null); db?.snapshot.clear().catch(() => {}); }
+  gateMode = 'mail'; lockAll(message);
+}
+addEventListener('storage', e => { if ((e.key === SESSION || e.key === null) && account.token && keep.get()?.token !== account.token) { gateMode = 'mail'; lockAll('Signed out in another tab.'); } });
+async function signOut() { const {api} = account; signedOut('Signed out.'); await api?.signOut().catch(() => {}); }
+
+// ---------- a surprise for grandparents ----------
+
+/** Someone with no children in their own household gets a child's testimony, a new one each time. */
+function treat(again) {
+  if (archive?.kind !== 'account' || (!again && (view.person !== null || document.querySelector('dialog[open]')))) return;
+  const people = account.me.people, me = people.find(p => p.name === account.me.person);
+  if (!me || me.child || !me.group || people.some(p => p.child && p.group === me.group)) return;
+  const names = new Map(people.filter(p => p.child).flatMap(p => [p.name, ...p.aka].map(n => [n, p])));
+  const all = archive.records.filter(x => names.has(x.author)), last = treat.last || (() => { try { return localStorage.getItem('FAT_TREAT'); } catch { return ''; } })();
+  const pool = all.length > 1 ? all.filter(x => x.id !== last) : all; if (!pool.length) return;
+  const x = pool[core.random(4).reduce((n, b) => n * 256 + b, 0) % pool.length], who = names.get(x.author);
+  treat.last = x.id; try { localStorage.setItem('FAT_TREAT', x.id); } catch { /* no storage here */ }
+  $('treatWho').textContent = `From ${who.name.split(' ')[0]}`; $('treatTitle').textContent = x.title; $('treatText').textContent = x.originalText.trim().replace(/\s+/g, ' ').slice(0, 150) + (x.originalText.trim().length > 150 ? '…' : '');
+  $('treatRead').onclick = () => { $('treat').close(); enterPerson(who.name, bubbles.findIndex(b => b.name === who.name), () => { const i = view.hits.findIndex(h => h.id === x.id); if (i >= 0) read(i); }); };
+  const d = $('treat'); if (!d.open) d.showModal(); else { d.classList.remove('again'); void d.offsetWidth; d.classList.add('again'); }
+  scene?.celebrate(innerWidth / 2, innerHeight / 2);
+}
+$('treatNext').addEventListener('click', () => treat(true));
+$('treat').addEventListener('close', () => { for (const id of ['treatWho', 'treatTitle', 'treatText']) $(id).textContent = ''; $('treat').classList.remove('again'); });
+
+// ---------- adding and changing ----------
+
+/** `editing` is the testimony in the form, `shown` what the form said about it at first, and `started` the version it had then. */
+const drafts = new Map(); let editing = '', shown = {}, started = 0;
+const entryValues = () => { const f = $('entryForm').elements, v = {}; for (const x of f) if (x.name) v[x.name] = x.type === 'checkbox' ? x.checked : x.value; return v; };
+function fillEntry(v = {}) { const f = $('entryForm').elements; for (const x of f) if (x.name) { if (x.type === 'checkbox') x.checked = !!v[x.name]; else x.value = v[x.name] ?? (x.name === 'category' ? core.CATEGORIES[0] : ''); } }
+/** Opens the form for a new testimony, or for the one with this ID. A closed draft is still there. */
+function openEntry(id = '') {
+  const had = id && archive.records.find(x => x.id === id), mine = archive?.kind === 'account';
+  if (id && !had) return;
+  // A draft whose answer was lost, but which did arrive, is finished. The next one starts empty.
+  if (!id && account.rows.has(drafts.get('new')?.draftId)) drafts.delete('new');
+  editing = id;
+  $('entryTitle').textContent = id ? 'Change this testimony' : 'Record a testimony'; $('entrySave').textContent = id ? 'Save changes' : 'Save testimony';
+  $('entryWhere').textContent = !mine ? 'It is kept locked on this device.' : id ? 'The version before your change is kept.' : 'Everyone in the family who signs in will be able to read it.';
+  const first = had && had.media[0]?.url ? had.media[0] : {}, draft = drafts.get(id || 'new'), wrote = $('entryForm').elements.submittedDate;
+  // Many older dates are only a month or a year, which a date box can't show. They are told in words, and kept as they are.
+  const vague = had && !core.validDate(had.eventDate) ? core.readableDate(had.eventDate) : '', yearOnly = !!had && !core.validDate(had.submittedDate);
+  wrote.required = !yearOnly; $('wroteOn').textContent = yearOnly ? `Written down (${core.readableDate(had.submittedDate)})` : 'Written down on';
+  fillEntry(had ? {...had, eventDateText: had.eventDateText || vague, mediaType: first.type, mediaName: first.name, mediaUrl: first.url, compilation: had.recordType === 'compilation'} : {submittedDate: core.lagosToday(), author: view.person || ''});
+  shown = entryValues(); started = account.rows.get(id)?.ver || 0;
+  if (draft) fillEntry(draft);
+  const author = $('entryForm').elements.author, pick = $('entryWho'), names = !mine ? [] : account.me.admin ? account.me.people.map(p => p.name) : account.me.mine;
+  author.required = !mine; $('whoType').hidden = mine; $('whoPick').hidden = !mine;
+  if (mine) {
+    if (had && !names.includes(had.author)) names.unshift(had.author);
+    pick.replaceChildren(...names.map(n => new Option(n, n))); pick.value = names.includes(author.value) ? author.value : names.includes(account.me.person) ? account.me.person : names[0]; author.value = pick.value;
+    pick.disabled = !!id && !account.me.admin;
+  }
+  $('entry').showModal();
+  if (draft?.started && draft.started !== started) notice('This testimony was changed on another phone since you began. If you save, yours takes its place, and the other stays under Earlier versions.');
+}
+$('entryWho').addEventListener('change', () => { $('entryForm').elements.author.value = $('entryWho').value; });
+$('entry').addEventListener('close', () => { 
+  const v = entryValues(), key = editing || 'new'; if (!archive) return;
+  if (editing ? Object.keys(v).some(k => v[k] !== shown[k]) : v.originalText.trim()) drafts.set(key, {...v, started, draftId: drafts.get(key)?.draftId}); else drafts.delete(key);
+});
+async function removeOpen() {
+  const id = readingId, title = view.hits[reading]?.title || '', row = account.rows.get(id);
+  if (!row || !await sure('Remove this testimony?', `“${title}” will be gone from everyone’s page. An admin can bring it back.`, 'Remove it')) return;
+  const mine = turn; await account.api.remove(id, row.ver);
+  if (mine !== turn) return;
+  if ($('reader').open) $('reader').close(); await sync(); notice('Removed.');
+}
+async function showEarlier() {
+  const id = readingId, mine = turn, list = await account.api.history(id);
+  if (mine !== turn || readingId !== id) return;
+  if (!list.length) { notice('This testimony has not been changed.'); return; }
+  $('historyList').replaceChildren(...list.map(v => {
+    const li = el('li', 'entryrow'), back = el('button', 'link', 'Bring this version back'); back.type = 'button';
+    li.append(el('p', 'meta', `Saved ${core.readableDate(core.lagosToday(new Date(v.at)))}` + (v.by ? ` · ${v.by}` : '')), el('b', '', v.record.title), el('p', 'old', v.record.originalText), back);
+    back.addEventListener('click', async () => {
+      try { await account.api.restore(id, v.ver); await sync(); $('history').close(); const i = view.hits.findIndex(x => x.id === id); if (i >= 0) read(i); notice('That version is back. The one it replaced is kept too.'); } catch (err) { say(err); }
+    });
+    return li;
+  }));
+  $('history').showModal();
+}
+$('history').addEventListener('close', () => $('historyList').replaceChildren());
+
+// ---------- the admin page ----------
+
+function clearAdmin() { for (const id of ['memberList', 'removedList', 'memberWho', 'homes', 'everyName', 'unusedList']) $(id).replaceChildren(); }
+async function openAdmin() {
+  if (!$('admin').open) $('admin').showModal();
+  const mine = turn, people = account.me.people, homes = [...new Set(people.map(p => p.group).filter(Boolean))];
+  options($('memberWho'), people.filter(p => !p.child).map(p => p.name), 'Choose a person');
+  if (people.length && !account.me.person && !$('memberMail').value) { $('memberMail').value = account.me.email; $('memberAdmin').checked = true; }
+  $('whoAmI').hidden = !people.length || !!account.me.person;
+  $('everyName').replaceChildren(...people.map(p => new Option(p.name))); $('homes').replaceChildren(...homes.map(h => new Option(h))); $('needPeople').hidden = !!people.length; $('inviteForm').hidden = !people.length;
+  const [members, removed] = await Promise.all([account.api.members(), account.api.removed()]);
+  if (mine !== turn) return;
+  $('memberList').replaceChildren(...members.map(m => {
+    const li = el('li', 'entryrow'), out = el('button', 'link', 'Remove'); out.type = 'button';
+    li.append(el('b', '', m.email), el('p', 'meta', [m.person || 'No person chosen yet', m.owner ? 'Owner' : m.admin ? 'Admin' : '', m.seen ? 'last signed in ' + core.readableDate(core.lagosToday(new Date(m.seen))) : 'has not signed in yet'].filter(Boolean).join(' · ')));
+    if (!m.owner && m.email !== account.me.email) { li.append(out); out.addEventListener('click', async () => { if (!await sure('Take this email off the list?', `${m.email} will be signed out at once. Their testimonies stay.`, 'Take it off')) return; try { await account.api.uninvite(m.email); await openAdmin(); } catch (err) { say(err); } }); }
+    return li;
+  }));
+  const unused = archive.everyone.filter(p => !p.count && !members.some(m => m.person === p.name)); $('unusedBox').hidden = !unused.length;
+  $('unusedList').replaceChildren(...unused.map(p => {
+    const li = el('li', 'entryrow'), out = el('button', 'link', 'Take off the list'); out.type = 'button'; li.append(el('b', '', p.name), el('p', 'meta', p.group), out);
+    out.addEventListener('click', async () => { try { await account.api.removePerson(p.name); await sync(); await openAdmin(); } catch (err) { say(err); } }); return li;
+  }));
+  $('removedBox').hidden = !removed.length;
+  $('removedList').replaceChildren(...removed.map(x => {
+    const li = el('li', 'entryrow'), back = el('button', 'link', 'Bring it back'); back.type = 'button';
+    li.append(el('b', '', x.title), el('p', 'meta', `${x.author} · removed by ${x.by}`), back);
+    back.addEventListener('click', async () => { try { await account.api.restore(x.id); await sync(); await openAdmin(); notice('It is back for everyone.'); } catch (err) { say(err); } }); return li;
+  }));
+}
+$('admin').addEventListener('close', () => { $('inviteForm').reset(); $('personForm').reset(); clearAdmin(); });
+async function during(form, label, work) {
+  const b = form.querySelector('[type=submit]'), was = b.textContent; if (b.disabled) return;
+  b.disabled = true; b.textContent = label; try { await work(); } catch (err) { say(err); } finally { b.disabled = false; b.textContent = was; }
+}
+$('inviteForm').addEventListener('submit', e => { e.preventDefault(); during(e.currentTarget, 'Adding…', async () => {
+  const email = $('memberMail').value.trim(), who = $('memberWho').value, admin = $('memberAdmin').checked;
+  if (admin && email.toLowerCase() !== account.me.email && !await sure('Make this person an admin?', `${email} will be able to change and remove every testimony, and decide who signs in.`, 'Make admin')) return;
+  await account.api.invite(email, who, admin); $('inviteForm').reset(); await sync(); await openAdmin(); notice(email.toLowerCase() === account.me.email ? `You are ${who} here now.` : `${email} can sign in now. The site doesn’t email them, so let them know.`);
+}); });
+$('personForm').addEventListener('submit', e => { e.preventDefault(); during(e.currentTarget, 'Adding…', async () => {
+  const name = $('newName').value.trim().replace(/\s+/g, ' '), group = $('newHome').value.trim(), child = $('newChild').checked, had = account.me.people.find(p => p.name.toLowerCase() === name.toLowerCase());
+  if (had && !await sure('Change this person?', `${had.name} will be ${child ? 'a child' : 'an adult'} in “${group}”.` + (child && !had.child ? ' Their own sign-in stops.' : ''), 'Change')) return;
+  await account.api.savePerson({name: had?.name || name, group, child});
+  $('personForm').reset(); await sync(); await openAdmin(); notice(`${had?.name || name} was ${had ? 'changed' : 'added'}.`);
+}); });
+$('pickPrivate').addEventListener('change', e => picked(e.target, async got => {
+  const mine = turn; if (!account.me?.admin) return;
+  const records = core.familyCopy(core.mergeRecords([], got.records).all);
+  if (!await sure('Bring these in?', `${many(records.length)} and ${many(got.people.length, 'person', 'people')} will go to your family database. What is there already stays as it is.`, 'Bring them in')) return;
+  const {added, here} = await account.api.importAll(records, got.people, n => notice(`Bringing in ${n} of ${records.length}…`));
+  if (mine !== turn) return;
+  await sync(); if ($('admin').open) await openAdmin(); notice(`${many(added)} added.` + (here ? ` ${here} were already here.` : ''));
+}));
+async function saveEverything() {
+  const pass = await askSecret('Save a copy of everything', 'Choose a passphrase of 12 characters or more for this copy. Write it down, because it can’t be recovered.', 'Save the copy');
+  if (pass === null) return;
+  if (pass.length < 12) throw Error('Use a passphrase of at least 12 characters.');
+  await sync(); const salt = core.random(16), v = accountView();
+  download(`FAT-encrypted-${core.lagosToday()}.json`, await core.sealBackup(v.records, account.me.people, await core.deriveKey(pass, salt, core.OWN_ROUNDS), salt, core.OWN_ROUNDS));
+  notice(`Saved, with ${many(v.records.length)}. It opens only with that passphrase.`);
+}
 
 // ---------- my own archive ----------
 
 const ownSession = () => archive?.kind === 'own' ? archive.session : null;
+/** Whatever can be written to now: the archive on this device, or the family's service. */
+const writer = () => ['own', 'account'].includes(archive?.kind) ? archive.session : null;
 function oldVault() { try { return localStorage.getItem(OLD_VAULT); } catch { return null; } }
 async function ownState() { return {head: await db?.info('own').catch(() => null), old: oldVault()}; }
 
 async function refreshTools() {
   const {head, old} = await ownState(), open = !!ownSession(), exists = !!(head || old);
-  $('toolsTitle').textContent = archive ? 'Menu' : 'My own archive';
+  const mine = archive?.kind === 'account';
+  $('toolsTitle').textContent = archive ? 'Menu' : 'My own archive'; $('accountTools').hidden = !mine; $('localTools').hidden = mine; $('makeRow').hidden = !!service;
+  if (mine) { $('signedAs').textContent = `Signed in as ${account.me.email}.` + (account.me.mine.length ? ` You can add and change testimonies for ${account.me.mine.join(', ')}.` : ''); $('adminRow').hidden = $('copyRow').hidden = !account.me.admin; return; }
   $('ownForm').hidden = open; $('ownTools').hidden = !open;
   $('ownHelp').textContent = !db && !old ? 'This browser is not letting the site store anything, so a personal archive can’t be kept here.' : exists ? 'Type your own passphrase to open your own archive, the one you keep on this device.' : 'You can also keep testimonies of your own on this device. Choose a passphrase of 12 characters or more. It can’t be recovered if you lose it.';
   $('own2Field').hidden = exists; $('own2').required = !exists; $('ownGo').textContent = exists ? 'Open my archive' : 'Create my archive'; $('ownGo').disabled = !db && !old;
   $('erase').hidden = !exists || !db; await storeText();
-  $('connect').hidden = true;
-  if (online) online.ready().then(ready => { $('connect').hidden = ready; }, () => {});
 }
 async function storeText() {
   const [f, o] = db ? await Promise.all([db.count('family'), db.count('own')]).catch(() => [0, 0]) : [0, 0];
@@ -430,44 +635,54 @@ $('ownForm').addEventListener('submit', async e => {
   } catch (err) { core.wrongSecret(err) ? notice('That passphrase doesn’t open your archive.') : say(err); }
   finally { busy = false; go.disabled = false; go.textContent = label; }
 });
-const showSaved = saved => present({kind: 'own', session: archive.session, records: saved.records, people: saved.people});
+const showSaved = saved => present(archive.kind === 'account' ? accountView() : {kind: 'own', session: archive.session, records: saved.records, people: saved.people});
 
 $('entryForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const session = ownSession(), button = e.currentTarget.querySelector('[type=submit]'), form = e.currentTarget, toFamily = !session && shared.open, mine = turn;
-  if (!session && !toFamily || button.disabled) return;
-  if (session?.readOnly) { notice('This phone has no room to save changes.'); return; }
-  button.disabled = true; const label = button.textContent; button.textContent = toFamily ? 'Adding…' : 'Saving…';
+  const session = writer(), button = $('entrySave'), key = editing || 'new', id = editing, toFamily = archive?.kind === 'account', mine = turn;
+  if (!session || button.disabled) return;
+  if (session.readOnly) { notice('This phone has no room to save changes.'); return; }
+  button.disabled = true; const label = button.textContent; button.textContent = 'Saving…';
   try {
-    const v = Object.fromEntries(new FormData(form));
+    const v = entryValues(), had = id ? archive.records.find(x => x.id === id) : null;
+    if (id && !had) throw Error('That testimony is no longer here.');
     if (!v.mediaUrl && (v.mediaName || v.mediaType)) throw Error('Add the link to the photo, audio or document, or clear its name.');
-    const record = core.clean({...v, id: (toFamily ? 'FAT-ADD-' : 'FAT-') + crypto.randomUUID(), recordType: v.compilation ? 'compilation' : 'testimony', media: v.mediaUrl ? [{type: v.mediaType || 'document', name: v.mediaName || 'Attachment', url: v.mediaUrl}] : []});
-    if (toFamily) {
-      // A retry sends the same ID, so a lost answer never makes a second copy.
-      if (shared.pending?.text === record.originalText && shared.pending.title === record.title) record.id = shared.pending.id;
-      shared.pending = {id: record.id, text: record.originalText, title: record.title};
-      const remover = await removerFor(deviceSecret(), record.id);
-      try { await online.add(shared.keys, record, remover); } catch (err) { if (mine !== turn) return; if (err.status !== 409) throw Error(err.message + ' Your words are still here.'); }
-      if (mine !== turn) return;
-      shared.pending = null; form.reset(); $('entry').close(); scene?.celebrate(innerWidth / 2, innerHeight * .45); notice('Added. The whole family can read it now.');
-      await catchUp(); return;
+    // A retry sends the same ID, so a lost answer never makes a second copy.
+    const draft = drafts.get(key), newId = draft?.draftId || 'FAT-' + crypto.randomUUID(); if (!id) drafts.set(key, {...v, draftId: newId});
+    const attached = v.mediaUrl ? [{type: v.mediaType || 'document', name: v.mediaName || 'Attachment', url: v.mediaUrl}] : [];
+    const media = had?.media[0]?.url ? [...attached, ...had.media.slice(1)] : [...attached, ...(had?.media || [])];
+    const next = {...had, ...v, id: id || newId, recordType: v.compilation ? 'compilation' : 'testimony', media};
+    if (had) {
+      // What they left alone stays exactly as it was stored.
+      const left = k => v[k] === shown[k];
+      for (const k of ['title', 'author', 'originalText', 'eventDate', 'eventDateText', 'submittedDate', 'category', 'sourceUrl', 'scriptures', 'notes']) if (left(k)) next[k] = had[k];
+      if (left('compilation')) next.recordType = had.recordType;
+      if (['mediaType', 'mediaName', 'mediaUrl'].every(left)) next.media = had.media;
+      if (left('eventDate') && !left('eventDateText') && !had.eventDateText && !core.validDate(had.eventDate)) next.eventDate = '';
     }
-    const saved = await session.save(() => [record]);
-    if (ownSession() !== session) return;
-    form.reset(); $('entry').close(); if ($('tools').open) $('tools').close(); showSaved(saved); scene?.celebrate(innerWidth / 2, innerHeight * .45); notice('Testimony saved on this device.');
-  } catch (err) { say(err); } finally { button.disabled = false; button.textContent = label; }
+    const record = core.clean(next), base = started;
+    const saved = await session.save(() => [record], toFamily ? {base} : {}).catch(err => { throw toFamily ? Object.assign(Error(err.message + ' Your words are still here.'), {status: err.status}) : err; });
+    if (mine !== turn || writer() !== session) return;
+    fillEntry(); shown = entryValues(); $('entry').close(); drafts.delete(key); if ($('tools').open) $('tools').close(); showSaved(saved); scene?.celebrate(innerWidth / 2, innerHeight * .45);
+    if (id) { const i = view.hits.findIndex(x => x.id === id); if (i >= 0 && readingId === id) read(i); }
+    notice(toFamily ? id ? 'Saved. The version before it is kept.' : 'Added. The whole family can read it now.' : 'Testimony saved on this device.');
+  } catch (err) { if (mine === turn) err.status === 401 ? notice('You were signed out. Copy your words, then sign in again.') : say(err); } finally { button.disabled = false; button.textContent = label; }
 });
+let followed = null;
 $('followForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const session = ownSession(), id = readingId, author = $('followAuthor').value.trim(), text = $('followText').value, button = e.currentTarget.querySelector('[type=submit]');
+  const session = writer(), id = readingId, author = $('followAuthor').value.trim(), text = $('followText').value, button = e.currentTarget.querySelector('[type=submit]');
   if (!session || !id || button.disabled) return;
   if (session.readOnly) { notice('This phone has no room to save changes.'); return; }
   if (!author || !text.trim()) { notice('Write your name and the follow-up.'); return; }
   button.disabled = true;
   try {
-    const entry = {id: 'FAT-FOLLOWUP-' + crypto.randomUUID(), date: core.lagosToday(), author, text};
-    const saved = await session.save(all => { const now = all.find(x => x.id === id); if (!now) throw Error('That testimony is no longer here.'); return [core.clean({...now, followups: [...now.followups, entry]})]; });
-    if (ownSession() !== session) return;
+    // The same words keep one ID, so a lost answer never makes a second copy.
+    if (followed?.key !== id + '\n' + author + '\n' + text) followed = {key: id + '\n' + author + '\n' + text, id: 'FAT-FOLLOWUP-' + crypto.randomUUID()};
+    const entry = {id: followed.id, date: core.lagosToday(), author, text};
+    const saved = await session.save(all => { const now = all.find(x => x.id === id); if (!now) throw Error('That testimony is no longer here.'); return now.followups.some(f => f.id === entry.id) ? [] : [core.clean({...now, followups: [...now.followups, entry]})]; });
+    followed = null;
+    if (writer() !== session) return;
     $('followForm').reset(); $('followup').close(); showSaved(saved);
     const i = view.hits.findIndex(x => x.id === id); if (i >= 0 && readingId === id) read(i);
     notice('Follow-up added. The first testimony is unchanged.');
@@ -550,7 +765,8 @@ function sure(title, text, yes) {
   });
 }
 const acts = {
-  async takeOut() { if (readingId) await removeShared(readingId); },
+  takeOut: () => removeOpen(), earlier: () => showEarlier(), edit() { openEntry(readingId); }, add() { openEntry(); },
+  admin: () => openAdmin(), copy: () => saveEverything(), signout: () => signOut(), private() { $('pickPrivate').click(); },
   import() { $('pickImport').click(); },
   async backup() {
     const session = ownSession(); if (!session) return;
@@ -559,7 +775,7 @@ const acts = {
     notice('Backup saved. It opens only with your passphrase.');
   },
   async family() { const session = ownSession(); if (session) startMake(await session.load()); else $('pickFamily').click(); },
-  async forget() { await db.remove('family'); await db.remove('online'); await storeText(); notice('Removed. The site will fetch it again next time you open it.'); },
+  async forget() { await db.remove('family'); await storeText(); notice('Removed. The site will fetch it again next time you open it.'); },
   async erase() {
     if (!await sure('Erase my own archive?', 'Every testimony you keep here on this device will be gone for good, with your passphrase. The family archive is not touched. Save a backup first if you may want them.', 'Erase for good')) return;
     await db.remove('own'); try { localStorage.removeItem(OLD_VAULT); } catch { /* no storage here */ }
@@ -573,14 +789,11 @@ document.addEventListener('click', async e => {
   if (b.dataset.act) { try { await acts[b.dataset.act](); } catch (err) { say(err); } return; }
   if (!b.dataset.open) return;
   if (b.dataset.open === 'tools') await refreshTools();
-  if (b.dataset.open === 'entry') $('entryWhere').textContent = ownSession() ? 'It is kept locked on this device.' : 'It is locked on this phone, then shared with everyone who has the six words.';
-  if (b.dataset.open === 'entry' && view.person) $('entryForm').elements.author.value ||= view.person;
-  if (b.dataset.open === 'entry') $('entryForm').elements.submittedDate.value ||= core.lagosToday();
   if (!$(b.dataset.open).open) $(b.dataset.open).showModal();
 });
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d.id !== 'reader' && d.id !== 'entry' && d.id !== 'make') d.close(); });
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d.id !== 'reader' && d.id !== 'entry' && d.id !== 'make' && d.id !== 'admin') d.close(); });
 $('tools').addEventListener('close', () => $('ownForm').reset());
-$('lock').addEventListener('click', () => lockAll('Locked.'));
+$('lock').addEventListener('click', () => archive?.kind === 'account' ? signOut() : lockAll('Locked.'));
 $('back').addEventListener('click', goBack);
 $('searchAll').addEventListener('click', () => { enterPerson('', -1); setTimeout(() => $('query').focus(), calm() ? 0 : 520); });
 $('query').addEventListener('input', () => { view.query = $('query').value; view.shown = PAGE; list(); });
@@ -607,6 +820,7 @@ fewerMoves.addEventListener?.('change', () => { if (fewerMoves.matches && scene)
 startScene(); toGate();
 openDatabase().then(x => {
   db = x;
+  db.count('own').then(async n => { ownHere = n > 0 || !!await db.info('own'); if (!$('gate').hidden) gateForms(); }).catch(() => {});
   // Another tab saved something in my own archive: show it here too.
   db.onChange(async shelf => { const s = ownSession(); if (shelf !== 'own' || !s || s.readOnly) return; try { const saved = await s.load(); if (ownSession() === s) showSaved(saved); } catch { lockAll('Your archive was changed in another tab. Open it again.'); } });
-}, () => {});
+}, () => {}).then(comeBack);

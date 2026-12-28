@@ -1,8 +1,8 @@
 /**
  * The database on each device: IndexedDB, with every testimony locked on its own.
  *
- * A shelf holds one archive: "family" (the shared file), "online" (what relatives added) or "own" (what a person
- * records here). See docs/DATABASE.md.
+ * A shelf holds one archive: "family" (the locked file) or "own" (what a person records here). A signed-in person's copy
+ * is one locked snapshot, under a key that this browser made and will not hand out. See docs/DATABASE.md.
  *
  *   shelves  {name, salt, iterations, check, people, version, legacy}   check opens only with the right words
  *   records  {shelf, ref, rev, iv, data}                                ref is random; nothing here can be read
@@ -97,10 +97,24 @@ export async function openDatabase(idb = globalThis.indexedDB, name = NAME) {
     await finished(tx);
     announce(shelf);
   }
+  async function put(row) { const tx = db.transaction('shelves', 'readwrite'); tx.objectStore('shelves').put(row); await finished(tx); }
+  const snapshot = {
+    async save(value) {
+      let key = (await info('snapshot-key'))?.key;
+      if (!key) { key = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); await put({name: 'snapshot-key', key}); }
+      await put({name: 'snapshot', ...await lock(value, key)});
+    },
+    async load() {
+      const [key, row] = await Promise.all([info('snapshot-key'), info('snapshot')]);
+      return key?.key && row ? unlock(row, key.key).catch(() => null) : null;
+    },
+    async clear() { const tx = db.transaction('shelves', 'readwrite'); tx.objectStore('shelves').delete('snapshot'); tx.objectStore('shelves').delete('snapshot-key'); await finished(tx); },
+  };
+
   async function count(shelf) { return done(read('records').count(range(shelf))); }
 
   const channel = globalThis.BroadcastChannel ? new BroadcastChannel(name) : null;
   const announce = shelf => channel?.postMessage(shelf);
   const onChange = fn => { if (channel) channel.onmessage = e => fn(e.data); };
-  return {info, open, replace, remove, count, onChange, close: () => { channel?.close(); db.close(); }};
+  return {info, snapshot, open, replace, remove, count, onChange, close: () => { channel?.close(); db.close(); }};
 }

@@ -1,10 +1,10 @@
 {
   "name": "family-altar-database",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "Holds locked testimonies that relatives add",
+  "description": "Signs relatives in and keeps the family's testimonies",
   "scripts": {"deploy": "wrangler deploy", "dev": "wrangler dev"},
   "devDependencies": {"wrangler": "4.177.0"},
-  "cloudflare": {"bindings": {"DB": {"description": "The database that holds the locked testimonies. Leave it as it is."}, "SITES": {"description": "The family site. Leave it as it is."}}}
+  "cloudflare": {"bindings": {"DB": {"description": "The database that holds the testimonies. Leave it as it is."}, "SITES": {"description": "The family site. Leave it as it is."}}}
 }

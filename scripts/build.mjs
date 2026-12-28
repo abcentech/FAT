@@ -5,15 +5,15 @@ import {dirname, join} from 'node:path';
 import {FAMILY_FILE, lockedProblems} from './check-private.mjs';
 
 const read = path => readFileSync(path, 'utf8');
-export const ASSETS = ['app.css', 'icon.svg', 'fonts/fraunces.woff2', 'src/app.mjs', 'src/core.mjs', 'src/db.mjs', 'src/online.mjs', 'src/scene.mjs'];
+export const ASSETS = ['app.css', 'icon.svg', 'fonts/fraunces.woff2', 'src/app.mjs', 'src/core.mjs', 'src/db.mjs', 'src/account.mjs', 'src/scene.mjs'];
 export const ONLINE_FILE = 'shared/online.json';
 /** Only this site's own files may run. The page may contact no server except the family's own database, when there is one. */
 export const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'";
-/** The one database the page may contact, once there is one. */
+/** The one service the page may contact, once signing in by email is switched on. */
 export function onlineAddress(text) {
-  const {address = ''} = JSON.parse(text);
+  const {address = '', signin = false} = JSON.parse(text);
   if (address && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.workers\.dev$/.test(address)) throw Error('The online database address is not one this site accepts.');
-  return address;
+  return signin ? address : '';
 }
 const hash = (...parts) => { const h = createHash('sha256'); for (const p of parts) h.update(p); return h.digest('hex').slice(0, 16); };
 

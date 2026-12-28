@@ -35,7 +35,7 @@ test('until there is a shared database the page may not contact any server, run 
   assert.match(page, /noindex/);
   assert.doesNotMatch(page, / on\w+=| style="/);
   for (const [, attrs] of page.matchAll(/<script([^>]*)>/g)) assert.match(attrs, /type="(application\/json|text\/plain)"|src="a\//);
-  for (const p of ASSETS) if (/\.(mjs|css)$/.test(p) && p !== 'src/online.mjs') assert.doesNotMatch(readFileSync(p, 'utf8'), /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\/(?!\/)[\w.-]+\.\w+/, p);
+  for (const p of ASSETS) if (/\.(mjs|css)$/.test(p) && p !== 'src/account.mjs') assert.doesNotMatch(readFileSync(p, 'utf8'), /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\/(?!\/)[\w.-]+\.\w+/, p);
 });
 test('the family file goes out only when it is locked, and its version is on the page', () => {
   assert.equal(files[`${folder}/src/family.mjs`], `export default ${JSON.stringify(locked)};\n`);
@@ -50,7 +50,7 @@ test('the family file in this repository is locked', {skip: !existsSync(FAMILY_F
 test('with a shared database the page may contact that one address and no other', () => {
   const on = siteFiles({family: locked, online: 'https://family.example.workers.dev'})['index.html'];
   assert.match(on, /connect-src https:\/\/family\.example\.workers\.dev"/);
-  assert.equal(onlineAddress('{"address":"https://a-b.c-d.workers.dev"}'), 'https://a-b.c-d.workers.dev');
-  assert.equal(onlineAddress('{}'), '');
+  assert.equal(onlineAddress('{"address":"https://a-b.c-d.workers.dev","signin":true}'), 'https://a-b.c-d.workers.dev');
+  assert.equal(onlineAddress('{"address":"https://a-b.c-d.workers.dev"}'), '');
   for (const bad of ['http://a.b.workers.dev', 'https://workers.dev.evil.example', 'https://a.b.workers.dev/x', 'https://a.workers.dev; script-src *', 'https://*.workers.dev']) assert.throws(() => onlineAddress(JSON.stringify({address: bad})), bad);
 });

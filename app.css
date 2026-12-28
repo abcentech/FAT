@@ -41,7 +41,8 @@ main{position:relative}
 .group h3{text-align:center;font-size:23px;text-shadow:0 1px 18px rgb(10 8 50/.8)}
 .group ul{list-style:none;margin:18px auto 0;padding:0 8px;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 8px;max-width:920px}
 .group li{width:var(--d);height:var(--d);flex:none}
-.group li:nth-child(4n+2){margin-top:38px}.group li:nth-child(4n+3){margin-top:-12px}.group li:nth-child(4n){margin-top:22px}
+.group ul.children{margin-top:8px;gap:8px 6px}.children .bubble span{font-size:12px}.group .children li:nth-child(n){margin-top:0}.group .children li:nth-child(even){margin-top:20px}
+.group ul:not(.children) li:nth-child(4n+2){margin-top:38px}.group ul:not(.children) li:nth-child(4n+3){margin-top:-12px}.group ul:not(.children) li:nth-child(4n){margin-top:22px}
 .bubble{width:var(--d);height:var(--d);border:0;border-radius:50%;background:none;color:#fff;padding:0 calc(var(--d)*.1);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;-webkit-user-select:none;user-select:none}
 .bubble b{font-family:var(--show);font-variation-settings:"SOFT" 100;font-weight:620;font-size:var(--f);line-height:1.08;text-shadow:0 1px 3px rgb(12 6 40/.85),0 0 16px rgb(12 6 40/.8);max-width:100%}
 .bubble span{white-space:nowrap;font-size:13px;line-height:1.25;margin-top:4px;color:#f4f0ff;text-shadow:0 1px 3px rgb(12 6 40/.95),0 0 10px rgb(12 6 40/.8)}
@@ -102,6 +103,12 @@ dialog::backdrop{background:rgb(8 6 34/.62)}
 .link{background:none;border:0;color:#8a2a5c;font-weight:650;min-height:44px;padding:0;text-decoration:underline;text-underline-offset:4px}
 #makeWords{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0;padding:0;list-style:none;counter-reset:w}
 #makeWords li{counter-increment:w;border-radius:999px;background:radial-gradient(circle at 22% 20%,#fff,#ffe0c9 55%,#f6b9c4);padding:11px 18px;font:620 20px/1.2 var(--show)}#makeWords li:before{content:counter(w);font:500 13px var(--read);color:#6b3a55;margin-right:9px}
+#accountTools,#localTools,#localTools form{display:grid;gap:12px}
+.rows{list-style:none;margin:0;padding:0;display:grid;gap:10px;width:100%}.entryrow{display:grid;justify-items:start;gap:3px;background:#f8ece6;border-radius:18px;padding:12px 16px;overflow-wrap:anywhere;min-width:0}.entryrow p{margin:0}.entryrow .old{white-space:pre-wrap;max-height:210px;overflow:auto;width:100%;color:var(--ink)}
+#inviteForm,#personForm{display:grid;gap:12px}.changes{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:18px}
+#familyCount{text-wrap:balance}
+#treat{width:min(86vw,370px);aspect-ratio:1;border-radius:50%;padding:0;overflow:hidden;text-align:center;background:radial-gradient(circle at 33% 22%,#fff 0 3%,transparent 8%),radial-gradient(circle at 50% 46%,#fffaf4 56%,#ffe1d2 68%,#f7bcd8 80%,#b9c8ff 92%,#fff);box-shadow:0 0 0 1px rgb(255 255 255/.7),0 0 70px rgb(255 190 220/.65)}
+#treat>div{height:100%;padding:13% 15% 9%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}#treat>div>*{flex:none}#treat h2{font-size:22px;line-height:1.12;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#treat p{margin:0;font-size:15px;line-height:1.4}#treatText{color:#3d3757;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#treat .meta{font-weight:650;color:#8a2a5c}#treat .solid{margin-top:7px;min-height:44px;padding:8px 24px}#treat .link{min-height:32px;font-size:14px}
 #toast{position:fixed;z-index:50;top:max(14px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-170%);width:max-content;max-width:min(92vw,460px);background:#1c1740;color:#fff;border:1px solid var(--edge);border-radius:22px;padding:13px 20px;box-shadow:0 12px 40px rgb(6 4 30/.5);transition:transform .35s cubic-bezier(.2,1.3,.4,1),visibility .35s;visibility:hidden}
 #toast.on{transform:translate(-50%,0);visibility:visible}
 
@@ -116,6 +123,7 @@ dialog::backdrop{background:rgb(8 6 34/.62)}
 @keyframes float{from{opacity:0;transform:translateY(46px) scale(.94)}}
 #reader[open]{animation:bubble .55s cubic-bezier(.3,.85,.25,1) both}
 @keyframes bubble{from{clip-path:circle(0 at var(--x,50%) var(--y,50%))}to{clip-path:circle(150% at var(--x,50%) var(--y,50%))}}
+#treat[open]{animation:pop .75s cubic-bezier(.2,1.5,.4,1) both}#treat.again{animation-name:popagain}@keyframes pop{from{transform:translateY(46vh) scale(.12);opacity:0}}@keyframes popagain{from{transform:scale(.3);opacity:0}}
 .sheet[open]{animation:rise .42s cubic-bezier(.2,1,.3,1) both}
 @keyframes rise{from{transform:translateY(60%);opacity:0}}
 dialog[open]::backdrop{animation:fade .3s both}@keyframes fade{from{opacity:0}}

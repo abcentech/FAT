@@ -106,20 +106,27 @@ export function cleanPeople(input) {
   const strings = (v, n, max) => [...new Set(list(v).filter(s => typeof s === 'string' && s.trim()).map(s => s.slice(0, n)))].slice(0, max);
   const seen = new Set();
   return list(input).slice(0, 500).filter(p => p && typeof p === 'object')
-    .map(p => ({name: short(p.name, 120), also: short(p.also, 160), group: short(p.group, 80), aka: strings(p.aka, 160, 40), with: strings(p.with, 140, 2000)}))
+    .map(p => ({name: short(p.name, 120), also: short(p.also, 160), group: short(p.group, 80), aka: strings(p.aka, 160, 40), with: strings(p.with, 140, 2000), child: p.child === true}))
     .filter(p => p.name && !seen.has(p.name) && seen.add(p.name));
 }
-/** Everyone with a testimony, spellings joined. Names the list doesn't know still get their own entry. */
-export function peopleIn(records, people) {
+/** Everyone with a testimony, and children without one, spellings joined. `everyone` keeps the rest of the list too. Names the list doesn't know still get their own entry. */
+export function peopleIn(records, people, everyone = false) {
   const known = new Set(people.flatMap(p => [p.name, ...p.aka]));
   const rest = [...new Set(records.map(x => x.author))].filter(a => !known.has(a)).sort((a, b) => a.localeCompare(b));
-  return [...people, ...rest.map(name => ({name, also: '', group: people.length ? 'More of the family' : '', aka: [], with: []}))]
+  return [...people, ...rest.map(name => ({name, also: '', group: people.length ? 'More of the family' : '', aka: [], with: [], child: false}))]
     .map(p => {
       const names = new Set([p.name, ...p.aka]), shared = new Set(p.with);
       const mine = x => names.has(x.author) || shared.has(x.id);
       return {...p, mine, count: records.filter(mine).length};
     })
-    .filter(p => p.count);
+    .filter(p => p.count || p.child || everyone);
+}
+
+/** Whose testimonies a signed-in person may add and change: their own, and those of the children in their household. */
+export function namesFor(person, people) {
+  const me = people.find(p => p.name === person);
+  if (!me) return [];
+  return [me, ...people.filter(p => p.child && p !== me && !me.child && p.group && p.group === me.group)];
 }
 
 // ---------- quick search ----------

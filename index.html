@@ -22,22 +22,35 @@
   <div id="orb" aria-hidden="true"></div>
   <h1 id="gateTitle">Family Altar<br>of Testimonies</h1>
   <p class="verse">One generation shall praise thy works to another. <span>Psalm 145:4</span></p>
+  <form id="mailForm" class="phrase" hidden>
+    <label for="mail">Your email</label>
+    <div class="pill"><input id="mail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="200" required aria-describedby="mailHelp"><button type="submit" id="mailGo">Send code</button></div>
+    <p id="mailHelp" class="help">If your email is on the family list, a code comes to it.</p>
+  </form>
+  <form id="codeForm" class="phrase" autocomplete="off" hidden>
+    <label for="code" id="codeLabel"></label>
+    <div class="pill"><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" maxlength="12" required aria-describedby="codeHelp"><button type="submit" id="codeGo">Open</button></div>
+    <p id="codeHelp" class="help">It can take a minute. Look in spam too.</p>
+    <button type="button" class="quiet" id="otherMail">Use another email, or send a new code</button>
+  </form>
+  <p id="gateNote" class="phrase" role="status" hidden>Opening your page…</p>
   <form id="gateForm" class="phrase" autocomplete="off" hidden>
     <label for="phrase">Type our six family words</label>
     <div class="pill"><input id="phrase" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="200" required aria-describedby="phraseHelp"><button type="submit" id="phraseGo">Open</button></div>
     <p id="phraseHelp" class="help" aria-live="polite">Capitals and extra spaces don’t matter.</p>
   </form>
-  <button type="button" class="quiet" data-open="tools">My own archive</button>
+  <button type="button" class="quiet" id="useWords" hidden>Use the six family words</button><button type="button" class="quiet" id="useMail" hidden>Use my email instead</button>
+  <button type="button" class="quiet" data-open="tools" id="ownLink">My own archive</button>
 </section>
 
 <section id="family" aria-labelledby="familyTitle" hidden>
   <header class="bar end"><button type="button" class="chip" id="searchAll">Search</button><button type="button" class="chip" data-open="tools" id="menu">Menu</button><button type="button" class="chip" id="lock">Lock</button></header>
   <div class="who"><h2 id="familyTitle">Our family</h2><p id="familyCount"></p></div>
   <div id="groups"></div>
-  <div id="empty" class="empty" hidden><p>This archive is empty. Record a testimony, or import a file you already have.</p><button type="button" class="solid" data-open="entry">Record a testimony</button><button type="button" class="chip" data-act="import">Import a file</button></div>
+  <div id="empty" class="empty" hidden><p>This archive is empty. Record a testimony, or import a file you already have.</p><button type="button" class="solid" data-act="add">Record a testimony</button><button type="button" class="chip" data-act="import">Import a file</button></div>
 </section>
 
-<button type="button" class="solid add" id="addHere" data-open="entry" hidden>Add a testimony</button>
+<button type="button" class="solid add" id="addHere" data-act="add" hidden>Add a testimony</button>
 
 <section id="person" aria-labelledby="personName" hidden>
   <header class="bar"><button type="button" class="chip" id="back">← All family</button></header>
@@ -54,33 +67,36 @@
 <dialog id="reader" aria-labelledby="readTitle"><article>
   <header class="readbar"><button type="button" data-close>Close</button><span id="readPlace"></span><button type="button" id="prev" aria-label="Newer testimony">‹</button><button type="button" id="next" aria-label="Older testimony">›</button></header>
   <div id="readScroll"><p id="readMeta" class="meta"></p><h2 id="readTitle" tabindex="-1"></h2><p id="readWho" class="by"></p><div id="readText"></div><div id="readMore"></div>
-  <button type="button" class="solid" id="follow" data-open="followup" hidden>Add a follow-up</button><button type="button" class="link" id="takeOut" data-act="takeOut" hidden>Remove this testimony</button></div>
+  <button type="button" class="solid" id="follow" data-open="followup" hidden>Add a follow-up</button><div class="changes"><button type="button" class="link" id="edit" data-act="edit" hidden>Change it</button><button type="button" class="link" id="earlier" data-act="earlier" hidden>Earlier versions</button><button type="button" class="link" id="takeOut" data-act="takeOut" hidden>Remove it</button></div></div>
 </article></dialog>
 
 <dialog id="tools" class="sheet" aria-labelledby="toolsTitle"><div>
   <header><h2 id="toolsTitle">My own archive</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
-  <form id="ownForm" autocomplete="off">
+  <div id="accountTools" hidden><p id="signedAs"></p>
+    <button type="button" class="row" data-act="admin" id="adminRow"><b>Admin page</b><span>Who can sign in, and what was removed</span></button>
+    <button type="button" class="row" data-act="copy" id="copyRow"><b>Save a copy of everything</b><span>Locked with a passphrase you choose</span></button>
+    <button type="button" class="row" data-act="signout"><b>Sign out</b><span>You get a new code next time</span></button></div>
+  <div id="localTools"><form id="ownForm" autocomplete="off">
     <p id="ownHelp"></p>
     <label>Passphrase<input id="own1" type="password" minlength="12" autocomplete="off" required></label>
     <label id="own2Field">Type it again<input id="own2" type="password" autocomplete="off"></label>
     <button type="submit" class="solid" id="ownGo"></button>
   </form>
-  <div id="ownTools" hidden><button type="button" class="row" data-open="entry"><b>Record a testimony</b><span>In the person’s own words</span></button>
+  <div id="ownTools" hidden><button type="button" class="row" data-act="add"><b>Record a testimony</b><span>In the person’s own words</span></button>
     <button type="button" class="row" data-act="import"><b>Import a file</b><span>A private archive or a backup</span></button>
     <button type="button" class="row" data-act="backup"><b>Save a backup</b><span>Opens only with your passphrase</span></button></div>
-  <button type="button" class="row" data-act="family"><b>Make family file</b><span>Locks every testimony for this website</span></button>
-  <button type="button" class="row" data-open="setup" id="connect" hidden><b>Connect the shared database</b><span>For the owner, once. Then relatives can add</span></button>
-  <section class="store"><h3>On this device</h3><p id="storeText"></p><button type="button" class="link" data-act="forget" id="forget" hidden>Remove the family copy</button><button type="button" class="link" data-act="erase" id="erase" hidden>Erase my own archive</button></section>
+  <button type="button" class="row" data-act="family" id="makeRow"><b>Make family file</b><span>Locks every testimony for this website</span></button>
+  <section class="store"><h3>On this device</h3><p id="storeText"></p><button type="button" class="link" data-act="forget" id="forget" hidden>Remove the family copy</button><button type="button" class="link" data-act="erase" id="erase" hidden>Erase my own archive</button></section></div>
 </div></dialog>
 
 <dialog id="entry" class="sheet" aria-labelledby="entryTitle"><form id="entryForm" autocomplete="off">
   <header><h2 id="entryTitle">Record a testimony</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
   <p id="entryWhere"></p>
-  <label>Who is testifying?<input name="author" required maxlength="160" list="names"></label><datalist id="names"></datalist>
+  <label id="whoType">Who is testifying?<input name="author" maxlength="160" list="names"></label><label id="whoPick" hidden>Who is testifying?<select id="entryWho"></select></label><datalist id="names"></datalist>
   <label>Title<input name="title" required maxlength="220"></label>
   <label>The testimony, in their own words<textarea name="originalText" rows="9" required></textarea></label>
   <div class="two"><label>Date it happened<input name="eventDate" type="date"></label><label>Or roughly when<input name="eventDateText" maxlength="150" placeholder="March 2010"></label></div>
-  <div class="two"><label>Category<select name="category" id="entryCategory"></select></label><label>Written down on<input name="submittedDate" type="date" required></label></div>
+  <div class="two"><label>Category<select name="category" id="entryCategory"></select></label><label><span id="wroteOn">Written down on</span><input name="submittedDate" type="date" required></label></div>
   <details><summary>More details</summary>
     <label>Scriptures<input name="scriptures" maxlength="600" placeholder="Psalm 145:4"></label>
     <label>Link to the source<input name="sourceUrl" type="url" placeholder="https://"></label>
@@ -88,7 +104,7 @@
     <label>Its link<input name="mediaUrl" type="url" placeholder="https://"></label>
     <label>Notes, kept apart from the testimony<textarea name="notes" rows="2"></textarea></label>
     <label class="tick"><input type="checkbox" name="compilation"> Several people’s testimonies in one</label></details>
-  <button type="submit" class="solid">Save testimony</button>
+  <button type="submit" class="solid" id="entrySave">Save testimony</button>
 </form></dialog>
 
 <dialog id="followup" class="sheet" aria-labelledby="followTitle"><form id="followForm" autocomplete="off">
@@ -113,19 +129,30 @@
   <button type="button" class="link" id="makeOther"></button><button type="button" class="link" id="makeKeep" hidden>Keep our same words</button>
 </form></dialog>
 
-<dialog id="setup" class="sheet" aria-labelledby="setupTitle"><form id="setupForm" autocomplete="off">
-  <header><h2 id="setupTitle">Connect the shared database</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
-  <p>Do this once, as the owner. After it, everyone who opens the site with the six words can add testimonies.</p>
-  <label>Your six family words<input id="setupWords" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required></label>
-  <label>A new owner’s passphrase, 12 characters or more<input id="setupOwner" type="password" minlength="12" autocomplete="off" required></label>
-  <label>Type it again<input id="setupOwner2" type="password" autocomplete="off" required></label>
-  <p>The owner’s passphrase lets you remove any testimony. Write it on paper and don’t share it. It can’t be recovered.</p>
-  <button type="submit" class="solid" id="setupGo">Connect</button>
-</form></dialog>
+<dialog id="treat" aria-labelledby="treatTitle"><div>
+  <p class="meta" id="treatWho"></p><h2 id="treatTitle"></h2><p id="treatText"></p>
+  <button type="button" class="solid" id="treatRead">Read it</button><button type="button" class="link" id="treatNext">Another one</button><button type="button" class="link" data-close>Close</button>
+</div></dialog>
+
+<dialog id="history" class="sheet" aria-labelledby="historyTitle"><div>
+  <header><h2 id="historyTitle">Earlier versions</h2><button type="button" class="x" data-close aria-label="Close">×</button></header><ul id="historyList" class="rows"></ul>
+</div></dialog>
+
+<dialog id="admin" class="sheet" aria-labelledby="adminTitle"><div>
+  <header><h2 id="adminTitle">Admin page</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
+  <p id="needPeople" hidden>Start by bringing in your private file. It holds the testimonies and the family list.</p>
+  <button type="button" class="row" data-act="private"><b>Bring in the private file</b><span>What is here already stays as it is</span></button>
+  <section class="store"><h3>Who can sign in</h3><ul id="memberList" class="rows"></ul></section>
+  <form id="inviteForm" autocomplete="off"><p id="whoAmI" hidden>First, say which person you are.</p><label>Email<input id="memberMail" type="email" autocapitalize="none" spellcheck="false" maxlength="200" required></label><label>Whose email is it?<select id="memberWho" required></select></label>
+    <label class="tick"><input type="checkbox" id="memberAdmin"> Also an admin, who can change everything</label><button type="submit" class="solid">Let them sign in</button></form>
+  <details><summary>Add or move a person</summary><form id="personForm" autocomplete="off"><label>Name<input id="newName" list="everyName" maxlength="120" required></label><datalist id="everyName"></datalist><label>Home<input id="newHome" list="homes" maxlength="80" required></label><datalist id="homes"></datalist>
+    <label class="tick"><input type="checkbox" id="newChild"> A child, whose parents add for them</label><button type="submit" class="solid">Save</button></form><div id="unusedBox" hidden><p>No testimonies and no email yet:</p><ul id="unusedList" class="rows"></ul></div></details>
+  <section class="store" id="removedBox" hidden><h3>Removed testimonies</h3><ul id="removedList" class="rows"></ul></section>
+</div></dialog>
 
 <dialog id="sure" class="sheet" aria-labelledby="sureTitle"><form id="sureForm"><h2 id="sureTitle"></h2><p id="sureText"></p><button type="submit" class="solid warn" id="sureGo"></button><button type="button" class="link" data-close>Keep it</button></form></dialog>
 
-<input type="file" id="pickImport" accept=".json,application/json" hidden><input type="file" id="pickFamily" accept=".json,application/json" hidden>
+<input type="file" id="pickImport" accept=".json,application/json" hidden><input type="file" id="pickPrivate" accept=".json,application/json" hidden><input type="file" id="pickFamily" accept=".json,application/json" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="empty">This page needs JavaScript to unlock the testimonies on your device.</p></noscript>
 <!--site-data-->
