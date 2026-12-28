@@ -69,10 +69,19 @@ async function body(request) {
 
 /** The code service. Its answer counts only when it names the same email. */
 async function codes(env, path, value) {
-  const project = env.DESCOPE_PROJECT_ID.trim(), region = project.slice(1, -27);
-  const response = await fetch(`${env.CODES_URL || `https://api.${region && region + '.'}descope.com`}/v1/auth/otp/${path}/email`, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + project}, body: JSON.stringify(value)});
-  return {ok: response.ok, status: response.status, value: await response.json().catch(() => ({}))};
+  const project = env.DESCOPE_PROJECT_ID.trim(), region = project.slice(1, -27), main = 'https://api.descope.com';
+  let answer = {ok: false, status: 0, value: {}};
+  // The project ID names its region, and US projects can also answer at the main address. An answer without the code
+  // service's own error number means that nothing of theirs is there, so only then is the next address tried.
+  for (const host of env.CODES_URL ? [env.CODES_URL] : [...(region ? [`https://api.${region}.descope.com`] : []), main]) {
+    const response = await fetch(`${host}/v1/auth/otp/${path}/email`, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + project}, body: JSON.stringify(value)}).catch(() => null);
+    answer = {ok: !!response?.ok, status: response?.status || 0, value: await response?.json().catch(() => null) || {}};
+    if (answer.ok || answer.value.errorCode) break;
+  }
+  return answer;
 }
+/** Says which refusal it was, in the code service's own short number. Never its text, which could name an email. */
+const why = ({status, value}) => [status, String(value.errorCode || '').match(/^[A-Z]\d{1,9}$/)?.[0]].filter(Boolean).join(' ');
 async function memberFor(db, env, email) {
   const row = await db.prepare('SELECT email, person, admin, seen FROM members WHERE email = ?').bind(email).first();
   if (email === tidyEmail(env.ADMIN_EMAIL)) return {email, person: row?.person || '', admin: true, owner: true, saved: !!row};
@@ -110,7 +119,7 @@ async function answer(request, env) {
     await attempts(db, email, 'ask', LIMITS.asks, 30, 'Several codes were asked for already. Use the newest one, or wait half an hour.');
     if (await memberFor(db, env, email)) {
       const sent = await codes(env, 'signup-in', {loginId: email});
-      if (!sent.ok) { console.error('code service', sent.status, sent.value.errorCode); refuse(502, 'The code could not be sent. Try again in a few minutes.'); }
+      if (!sent.ok) refuse(502, `The code could not be sent. Try again in a few minutes. (${why(sent)})`);
     }
     return {sent: true};
   }

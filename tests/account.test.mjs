@@ -160,3 +160,15 @@ test('a testimony removed while a phone is still downloading does not stay on it
   const news = await accountService(at, async () => Response.json(pages.shift())).with('x').news();
   assert.deepEqual([news.changed.length, news.gone, news.last], [1, [id(2)], 3]);
 });
+
+test('when the code service refuses, the answer gives its number and nothing else', async () => {
+  const usual = globalThis.fetch; globalThis.fetch = async () => Response.json({errorCode: 'E061301', errorDescription: 'not for owner@example.com'}, {status: 400});
+  try { const svc = accountService(at, (url, o) => worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: memoryD1()})); await assert.rejects(svc.askCode(OWNER), err => err.status === 502 && /\(400 E061301\)$/.test(err.message) && !err.message.includes('@')); }
+  finally { globalThis.fetch = usual; }
+});
+
+test('a project whose region has no address of its own is asked for at the main one', async () => {
+  const usual = globalThis.fetch, hosts = []; globalThis.fetch = async url => { hosts.push(new URL(url).host); return url.includes('usw2') ? new Response('error code: 1016', {status: 530}) : Response.json({maskedEmail: 'x'}); };
+  try { const svc = accountService(at, (url, o) => worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: memoryD1(), DESCOPE_PROJECT_ID: 'Pusw2' + 'a'.repeat(27)})); await svc.askCode(OWNER); assert.deepEqual(hosts, ['api.usw2.descope.com', 'api.descope.com']); }
+  finally { globalThis.fetch = usual; }
+});
