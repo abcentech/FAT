@@ -110,9 +110,9 @@ dialog[open]::backdrop{animation:fade .3s both}@keyframes fade{from{opacity:0}}
 }
 
 /* calm version: phones that ask for less motion or can't draw 3D */
-.calm #sky{display:none}
-.calm #calmSky{display:block;position:fixed;inset:0;background:linear-gradient(#0b1240,#3c3372 55%,#a0506f 85%,#c96f55)}
-.calm.at-gate #calmSky{background:linear-gradient(#050817,#141638 60%,#3a2550)}
+.flat #sky{display:none}
+.flat #calmSky{display:block;position:fixed;inset:0;background:linear-gradient(#0b1240,#3c3372 55%,#a0506f 85%,#c96f55)}
+.flat .at-gate #calmSky{background:linear-gradient(#050817,#141638 60%,#3a2550)}
 @media(min-width:700px){.sheet{margin:auto;border-radius:30px}#gate h1{font-size:62px}}
 @media(max-height:620px){#orb{width:min(40vw,24svh);margin:10px 0 14px}.verse{display:none}#gate h1{font-size:30px}}
 
@@ -180,5 +180,4 @@ li:nth-child(odd)>.bubble{border-radius:44px 8px 44px 8px}li:nth-child(even)>.bu
 #treat[open]{animation:drop .5s both}#treat[open]>div{animation:open 1s cubic-bezier(.4,.05,.2,1) .3s both}#treat[open]:after{animation:rod 1s cubic-bezier(.4,.05,.2,1) .3s both}@keyframes drop{from{opacity:0;transform:translateY(-30vh)}}@keyframes open{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}@keyframes rod{from{top:8px}}
 #treat.again{animation-name:dropagain}@keyframes dropagain{from{opacity:.2;transform:scale(.9)}}
 }
-.calm #orb{display:none}
 @media(min-width:700px){.group ul{column-gap:90px}.bubble b{font-size:22px}}

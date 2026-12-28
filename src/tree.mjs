@@ -26,7 +26,7 @@ const GOLD = ['255 214 130', '255 186 104', '255 236 190', '255 158 120', '190 2
 export function createTree(canvas) {
   const g = canvas.getContext('2d'); if (!g) return null;
   const done = document.createElement('canvas'), d = done.getContext('2d'), tree = plant();
-  let W = 1, H = 1, px = 1, foot = [0, 0], tall = 0, began = 0, span = 3, raf = 0, limbAt = 0, leafAt = 0, alive = false, glow = 0, sparks = [];
+  let W = 1, H = 1, px = 1, foot = [0, 0], tall = 0, began = 0, span = 3, raf = 0, still = false, limbAt = 0, leafAt = 0, alive = false, glow = 0, sparks = [];
   function size() {
     W = innerWidth; H = innerHeight; px = Math.min(devicePixelRatio || 1, 1.75);
     for (const c of [canvas, done]) { c.width = Math.round(W * px); c.height = Math.round(H * px); }
@@ -49,7 +49,7 @@ export function createTree(canvas) {
     c.fillStyle = `rgb(${col} / .94)`; c.beginPath(); c.moveTo(-s, 0); c.quadraticCurveTo(0, -s * .95, s, 0); c.quadraticCurveTo(0, s * .95, -s, 0); c.fill(); c.restore();
   }
   function frame(now) {
-    if (!alive) return; raf = requestAnimationFrame(frame);
+    if (!alive) return; if (!still) raf = requestAnimationFrame(frame);
     const t = clamp((now - began) / 1000 / span), time = now / 1000;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height);
     // What has finished growing is drawn once, so a slow phone keeps up.
@@ -66,13 +66,13 @@ export function createTree(canvas) {
   }
   const redraw = () => { d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, done.width, done.height); limbAt = leafAt = 0; };
   size();
-  addEventListener('resize', () => { const again = place; size(); if (again) { [foot, tall] = again(); redraw(); } });
+  addEventListener('resize', () => { const again = place; size(); if (again) { [foot, tall] = again(); redraw(); if (still) frame(performance.now()); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && alive) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } });
   let place = null;
   return {
     /** Grows the tree. `where` gives its foot and height in screen pixels, and is asked again when the screen turns. */
-    grow(where, seconds) { place = where; [foot, tall] = where(); span = seconds; began = performance.now(); redraw(); cancelAnimationFrame(raf); alive = true; canvas.hidden = false; raf = requestAnimationFrame(frame); },
-    move() { if (!place || !alive) return; const [f, h] = place(); if (Math.abs(h - tall) + Math.abs(f[0] - foot[0]) + Math.abs(f[1] - foot[1]) < 2) return; foot = f; tall = h; redraw(); },
+    grow(where, seconds, stand = false) { still = stand; place = where; [foot, tall] = where(); span = seconds; began = performance.now() - (stand ? 1e6 : 0); redraw(); cancelAnimationFrame(raf); alive = true; canvas.hidden = false; raf = requestAnimationFrame(frame); },
+    move() { if (!place || !alive) return; const [f, h] = place(); if (Math.abs(h - tall) + Math.abs(f[0] - foot[0]) + Math.abs(f[1] - foot[1]) < 2) return; foot = f; tall = h; redraw(); if (still) frame(performance.now()); },
     pulse() { glow = 1; },
     stop() { alive = false; place = null; cancelAnimationFrame(raf); canvas.hidden = true; },
   };

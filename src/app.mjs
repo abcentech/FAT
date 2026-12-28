@@ -32,7 +32,9 @@ function notice(text) {
 const many = (n, one = 'testimony', more = 'testimonies') => `${n.toLocaleString('en')} ${n === 1 ? one : more}`;
 const say = err => notice(err?.message || 'Something went wrong. Please try again.');
 const wait = ms => new Promise(ok => setTimeout(ok, ms));
-const calm = () => !scene;
+const fewerMoves = matchMedia('(prefers-reduced-motion: reduce)');
+/** Someone who asked their phone for less motion gets a still page. */
+const calm = () => fewerMoves.matches;
 function download(name, data) {
   const url = URL.createObjectURL(new Blob([data], {type: 'application/json'})), a = el('a');
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
@@ -55,13 +57,14 @@ function placeOrb() {
   const r = $('orb').getBoundingClientRect();
   scene?.moveGate(r.left + r.width / 2, r.top + r.height / 2, r.width / 2); tree?.move();
 }
+const growAtGate = () => tree?.grow(() => { const o = $('orb').getBoundingClientRect(); return [[o.left + o.width / 2, o.bottom], o.height * 1.02]; }, 4.2, calm());
 function toGate() {
   show('gate');
   gateForms();
   scrollTo(0, 0);
   const r = $('orb').getBoundingClientRect();
   scene?.clear(); scene?.gate(r.left + r.width / 2, r.top + r.height / 2, r.width / 2);
-  tree?.grow(() => { const o = $('orb').getBoundingClientRect(); return [[o.left + o.width / 2, o.bottom], o.height * 1.02]; }, 4.2);
+  growAtGate();
 }
 
 /** Shows an opened archive. `fresh` plays the bubble bursting and everyone floating out. */
@@ -291,7 +294,7 @@ $('gateForm').addEventListener('submit', async e => {
 async function reveal(next) {
   const mine = ++turn;
   if (!calm() && !$('gate').hidden) {
-    $('gate').classList.add('leaving'); scene.release(); await wait(320); if (mine !== turn) return;
+    $('gate').classList.add('leaving'); scene?.release(); await wait(320); if (mine !== turn) return;
     await welcome(next); if (mine !== turn) return;
   }
   tree?.stop(); show('family'); scrollTo(0, 0); present(next, {fresh: true}); measure();
@@ -307,6 +310,7 @@ async function welcome(next) {
   show('welcome'); scrollTo(0, 0);
   tree.grow(() => [[innerWidth / 2, innerHeight * 1.0], Math.min(innerHeight * .86, innerWidth * 1.75)], 4.4);
   await Promise.race([wait(3400 + names.length * 130), new Promise(ok => { $('welcome').onclick = ok; })]);
+  if (!$('gate').hidden) return; // signed out while it grew
   $('welcome').onclick = null; $('welcome').classList.add('leaving'); $('tree').classList.add('leaving'); await wait(480);
   $('tree').classList.remove('leaving'); $('welcomeNames').replaceChildren(); $('welcomeTitle').textContent = '';
 }
@@ -829,14 +833,13 @@ for (const c of core.CATEGORIES) $('entryCategory').add(new Option(c, c));
 
 // ---------- start ----------
 
-const fewerMoves = matchMedia('(prefers-reduced-motion: reduce)');
 function startScene() {
-  if (!fewerMoves.matches) scene = createScene($('sky'), {onLost: () => { scene = null; tree?.stop(); tree = null; motion(); drawn = ''; if (archive) drawFamily(false); }});
-  if (scene) tree = createTree($('tree'));
+  if (!fewerMoves.matches) scene = createScene($('sky'), {onLost: () => { scene = null; motion(); }});
+  tree = createTree($('tree'));
   motion();
 }
-function motion() { document.documentElement.classList.toggle('three', !!scene); document.documentElement.classList.toggle('calm', !scene); }
-fewerMoves.addEventListener?.('change', () => { if (fewerMoves.matches && scene) { scene.stop(); scene = null; tree?.stop(); tree = null; motion(); for (const x of document.querySelectorAll('#family .group :is(li, h3), #cards li')) { x.classList.add('grown'); x.classList.remove('rolled'); } } });
+function motion() { document.documentElement.classList.toggle('three', !calm()); document.documentElement.classList.toggle('flat', !scene); }
+fewerMoves.addEventListener?.('change', () => { if (fewerMoves.matches) { scene?.stop(); scene = null; motion(); if (!$('gate').hidden) growAtGate(); for (const x of document.querySelectorAll('#family .group :is(li, h3), #cards li')) { x.classList.add('grown'); x.classList.remove('rolled'); } } });
 
 startScene(); toGate();
 openDatabase().then(x => {
