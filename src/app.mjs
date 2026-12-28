@@ -233,7 +233,7 @@ function read(i, e) {
   readingId = x.id;
   $('readMeta').textContent = [x.category, x.recordType === 'compilation' ? 'Several testimonies' : ''].filter(Boolean).join(' · ');
   $('readTitle').textContent = x.title; $('readWho').textContent = `${x.author}, ${core.dateLabel(x)}`;
-  $('readText').textContent = x.originalText; placeReader(i);
+  writeOut(x.originalText); placeReader(i);
   const own = archive.kind === 'own', change = archive.kind === 'account' && mayChange(x);
   $('follow').hidden = !own && !change; for (const id of ['edit', 'takeOut', 'earlier']) $(id).hidden = !change;
   const more = $('readMore'); more.replaceChildren();
@@ -248,6 +248,16 @@ function read(i, e) {
   $('readScroll').scrollTop = 0; $('readTitle').focus({preventScroll: true});
 }
 $('prev').addEventListener('click', () => read(reading - 1)); $('next').addEventListener('click', () => read(reading + 1));
+/** The first words come out in ink one after another, the rest follows. The text itself stays exactly as it was written. */
+function writeOut(text) {
+  const box = $('readText'); if (calm()) { box.textContent = text; return; }
+  const words = text.match(/\s*\S+/g) || [], first = words.slice(0, 70), rest = text.slice(first.join('').length);
+  box.replaceChildren(...first.map((w, i) => { const s = el('span', 'ink', w); s.style.setProperty('--i', i); return s; }), el('span', 'ink late', rest));
+  document.querySelector('#reader .embers')?.remove();
+  const embers = el('div', 'embers'); embers.setAttribute('aria-hidden', 'true');
+  embers.append(...Array.from({length: 26}, (_, i) => { const e = el('i'); for (const [k, v] of [['--x', (Math.random() * 100).toFixed(1) + '%'], ['--dx', (Math.random() * 90 - 45).toFixed(0) + 'px'], ['--dy', (-120 - Math.random() * 380).toFixed(0) + 'px'], ['--w', (.35 + Math.random() * 1.3).toFixed(2) + 's'], ['--s', (3 + Math.random() * 6).toFixed(1) + 'px']]) e.style.setProperty(k, v); return e; }));
+  $('reader').querySelector('article').append(embers); setTimeout(() => embers.remove(), 4200);
+}
 function emptyReader() { for (const id of ['readMeta', 'readTitle', 'readWho', 'readText', 'readPlace', 'readMore']) $(id).replaceChildren(); reading = -1; readingId = ''; }
 $('reader').addEventListener('close', emptyReader);
 // The sky slows down behind any open sheet, to save the battery.
