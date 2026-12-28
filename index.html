@@ -57,7 +57,7 @@
 
 <section id="person" aria-labelledby="personName" hidden>
   <header class="bar"><button type="button" class="chip" id="back">← All family</button></header>
-  <div class="who"><h2 id="personName" tabindex="-1"></h2><p id="personAlso"></p></div>
+  <div class="who"><button type="button" id="face" hidden><span id="faceNote"></span></button><h2 id="personName" tabindex="-1"></h2><p id="personAlso"></p></div>
   <div class="tools"><label class="find"><span class="sr">Search these testimonies</span><input id="query" type="search" placeholder="Search the words" autocomplete="off" enterkeyhint="search"></label>
     <label class="pick"><span class="sr">Category</span><select id="category"></select></label></div>
   <div id="years" class="years" role="group" aria-label="Year"></div>
@@ -156,7 +156,11 @@
 
 <dialog id="sure" class="sheet" aria-labelledby="sureTitle"><form id="sureForm"><h2 id="sureTitle"></h2><p id="sureText"></p><button type="submit" class="solid warn" id="sureGo"></button><button type="button" class="link" data-close>Keep it</button></form></dialog>
 
-<input type="file" id="pickImport" accept=".json,application/json" hidden><input type="file" id="pickPrivate" hidden><input type="file" id="pickFamily" accept=".json,application/json" hidden>
+<dialog id="photo" class="sheet" aria-labelledby="photoTitle"><header class="sheethead"><h2 id="photoTitle"></h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
+<div id="photoEdit"><canvas id="photoCanvas" width="384" height="384" role="img" aria-label="The picture as it will show"></canvas><p class="meta">Drag the picture to place the face.</p><label for="photoZoom">Closer</label><input type="range" id="photoZoom" min="1" max="4" step="0.02" value="1"></div>
+<button type="button" class="solid" id="photoSave">Save this picture</button><button type="button" class="link" id="photoOther"></button><button type="button" class="link" id="photoOff">Take the picture off</button></dialog>
+
+<input type="file" id="pickPhoto" accept="image/*" hidden><input type="file" id="pickImport" accept=".json,application/json" hidden><input type="file" id="pickPrivate" hidden><input type="file" id="pickFamily" accept=".json,application/json" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="empty">This page needs JavaScript to unlock the testimonies on your device.</p></noscript>
 <!--site-data-->

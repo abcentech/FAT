@@ -10,7 +10,7 @@
  */
 import {clean, cleanPeople, namesFor} from './core.mjs';
 
-const DAY = 864e5, LIMITS = {body: 1500000, records: 20000, perDay: 150, page: 200, batch: 40, asks: 5, tries: 6, session: 30 * DAY};
+const DAY = 864e5, LIMITS = {body: 1500000, photo: 160000, photos: 12, records: 20000, perDay: 150, page: 200, batch: 40, asks: 5, tries: 6, session: 30 * DAY};
 const TABLES = [
   'CREATE TABLE IF NOT EXISTS members (email TEXT PRIMARY KEY, person TEXT NOT NULL, admin INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, seen TEXT NOT NULL DEFAULT \'\')',
   'CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, until INTEGER NOT NULL)',
@@ -18,6 +18,7 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS family (id INTEGER PRIMARY KEY CHECK (id = 1), people TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, ver INTEGER NOT NULL, author TEXT NOT NULL, data TEXT NOT NULL, by_email TEXT NOT NULL, at TEXT NOT NULL, gone INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS versions (id TEXT NOT NULL, ver INTEGER NOT NULL, data TEXT NOT NULL, by_email TEXT NOT NULL, at TEXT NOT NULL, gone INTEGER NOT NULL, PRIMARY KEY (id, ver))',
+  'CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, ver INTEGER NOT NULL, data TEXT NOT NULL, by_email TEXT NOT NULL, at TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS records_ver ON records (ver)',
   'CREATE INDEX IF NOT EXISTS attempts_email ON attempts (email, kind, at)',
 ];
@@ -155,6 +156,12 @@ async function answer(request, env) {
     return `{"rows":[${results.map(r => `{"id":${JSON.stringify(r.id)},"ver":${r.ver},"record":${r.gone ? 'null' : r.data}}`).join(',')}],"more":${results.length === LIMITS.page}}`;
   }
 
+  if (route === 'GET /photos') {
+    const after = Math.max(0, parseInt(url.searchParams.get('after'), 10) || 0);
+    const {results} = await db.prepare('SELECT name, ver, data FROM photos WHERE ver > ? ORDER BY ver LIMIT ?').bind(after, LIMITS.photos).all();
+    return {rows: results, more: results.length === LIMITS.photos};
+  }
+
   const [, id, part] = path.match(/^\/records\/([^/]{1,200})(?:\/(history|restore))?$/) || [];
   if (id) return record(request, db, me, decodeURIComponent(id), part, url);
   if (path.startsWith('/admin/')) { if (!me.admin) refuse(403, 'Only an admin can do that.'); return admin(request, db, env, route, url, me); }
@@ -247,6 +254,15 @@ async function admin(request, db, env, route, url, me) {
     if (one.child) await dropMembers(db, one.name);
     return {saved: one.name};
   }
+  if (route === 'PUT /admin/photo') {
+    // A small square JPEG that the page made. An empty one takes the picture off.
+    const given = await body(request), name = String(given.name || ''), data = String(given.photo || '');
+    if (!(await peopleOf(db)).some(p => p.name === name)) refuse(404, 'That person is not on the list.');
+    if (data.length > LIMITS.photo) refuse(413, 'That picture is too big.');
+    if (data && !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data)) refuse(400, 'That is not a picture this page can use.');
+    await setPhoto(db, name, data, me.email);
+    return {saved: name};
+  }
   if (route === 'PUT /admin/homes') {
     // Only the order changes. A home the list doesn't name keeps its place after the ones it does.
     const given = await body(request), homes = Array.isArray(given.homes) ? given.homes.slice(0, 200).map(String) : [];
@@ -258,6 +274,7 @@ async function admin(request, db, env, route, url, me) {
     const name = url.searchParams.get('name') || '', had = (await peopleOf(db)).find(p => p.name === name) || refuse(404, 'That person is not on the list.');
     for (const n of [had.name, ...had.aka]) if (await db.prepare('SELECT id FROM records WHERE author = ? AND gone = 0').bind(n).first()) refuse(409, 'This person has testimonies, so they stay on the list.');
     await changePeople(db, all => all.filter(p => p.name !== name)); await dropMembers(db, name);
+    if (await db.prepare('SELECT name FROM photos WHERE name = ?').bind(name).first()) await setPhoto(db, name, '', me.email);
     return {removed: name};
   }
   if (route === 'POST /admin/import') {
@@ -279,6 +296,7 @@ async function admin(request, db, env, route, url, me) {
   }
   refuse(404, 'Nothing here.');
 }
+const setPhoto = (db, name, data, email) => db.prepare('INSERT INTO photos (name, ver, data, by_email, at) VALUES (?, (SELECT COALESCE(MAX(ver), 0) + 1 FROM photos), ?, ?, ?) ON CONFLICT (name) DO UPDATE SET ver = excluded.ver, data = excluded.data, by_email = excluded.by_email, at = excluded.at').bind(name, data, email, new Date().toISOString()).run();
 /** Changes the family list from its newest state, even when two admins change it at the same moment. */
 async function changePeople(db, change) {
   await db.prepare("INSERT OR IGNORE INTO family (id, people) VALUES (1, '[]')").run();

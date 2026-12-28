@@ -36,6 +36,17 @@ export function accountService(address, fetcher = (...a) => fetch(...a)) {
           const all = [...rows.values()], changed = all.filter(x => x.record).map(x => ({ver: x.ver, record: clean(x.record)})), gone = all.filter(x => !x.record).map(x => x.id);
           return {changed, gone, last};
         },
+        /** Pictures added, changed or taken off since `after`. Only a plain JPEG is let through. */
+        async photos(after = 0) {
+          const rows = new Map(); let more = true, last = after;
+          while (more) {
+            const page = await go('/photos?after=' + last);
+            for (const r of page.rows) { last = Math.max(last, r.ver); rows.set(r.name, /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(r.data) ? r.data : ''); }
+            more = page.more && page.rows.length > 0;
+          }
+          return {rows: [...rows], last};
+        },
+        setPhoto: (name, photo) => go('/admin/photo', {method: 'PUT', body: {name, photo}}),
         save: (record, base) => go(one(record.id), {method: 'PUT', body: {record, base}}),
         remove: (id, base) => go(`${one(id)}?base=${base}`, {method: 'DELETE'}),
         history: async id => (await go(one(id) + '/history')).versions.map(v => ({...v, record: clean(v.record)})),

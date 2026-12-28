@@ -100,7 +100,7 @@ function drawFamily(fresh) {
   if (!fresh && now === drawn && bubbles.length === archive.everyone.length) {
     // The same people, so only the numbers change and nobody jumps.
     archive.everyone.forEach(p => { bubbles.find(x => x.name === p.name).b.lastChild.textContent = p.count ? many(p.count) : 'None yet'; });
-    return;
+    drawFaces(); return;
   }
   drawn = now; bubbles.length = 0; $('groups').classList.toggle('young', !calm());
   $('groups').replaceChildren(lines, ...homesInOrder().map(([title, members]) => {
@@ -124,7 +124,7 @@ function drawFamily(fresh) {
     if (!children.children.length) box.classList.add(couple ? 'elders' : members.length > 1 ? 'loose' : 'all');
     return box;
   }));
-  measure();
+  drawFaces(); measure();
   // One generation after another: the grandparents, the boughs, each home, then the grandchildren.
   const wide = innerWidth >= 700 ? 4 : 2;
   [...$('groups').querySelectorAll('.group')].forEach((g, i) => { const at = g.classList.contains('elders') ? 0 : g.classList.contains('all') ? 3 : 1.15 + (i - 1) % wide * .22 + Math.floor((i - 1) / wide) * .5; g.style.setProperty('--at', at.toFixed(2) + 's'); [...g.querySelectorAll('li')].forEach((li, j) => li.style.setProperty('--j', j)); });
@@ -188,7 +188,7 @@ const goBack = () => history.state?.person ? history.back() : leavePerson();
 function fillPerson() {
   const p = archive.everyone.find(x => x.name === view.person);
   $('personName').textContent = p ? p.name : 'Everyone';
-  $('personAlso').textContent = p?.also || '';
+  $('personAlso').textContent = p?.also || ''; facePerson();
   options($('category'), archive.index.categories(view.person), 'All kinds'); view.category = $('category').value;
   const years = archive.index.years(view.person);
   if (!years.some(([y]) => y === view.year)) view.year = '';
@@ -272,7 +272,7 @@ $('reader').addEventListener('keydown', e => { if (e.key === 'ArrowRight' && !$(
 // ---------- locking and the family phrase ----------
 
 function lockAll(message) {
-  turn++; archive = null; Object.assign(account, {token: '', api: null, me: null, rows: new Map(), last: 0, synced: 0}); drafts.clear(); editing = ''; shown = {}; followed = null; mailTo = ''; clearAdmin(); for (const id of ['signedAs', 'codeLabel', 'sureTitle', 'sureText', 'wroteOn', 'entryWho', 'treatWho', 'treatTitle', 'treatText', 'historyList', 'toast']) $(id).replaceChildren(); $('treatRead').onclick = null; reading = -1; familyScroll = 0; view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []};
+  turn++; archive = null; Object.assign(account, {token: '', api: null, me: null, rows: new Map(), last: 0, synced: 0, photos: new Map(), photoLast: 0}); shutPhoto(); clearFace(); drafts.clear(); editing = ''; shown = {}; followed = null; mailTo = ''; clearAdmin(); for (const id of ['signedAs', 'codeLabel', 'sureTitle', 'sureText', 'wroteOn', 'entryWho', 'treatWho', 'treatTitle', 'treatText', 'historyList', 'toast']) $(id).replaceChildren(); $('treatRead').onclick = null; reading = -1; familyScroll = 0; view = {person: null, query: '', year: '', category: '', shown: PAGE, hits: []};
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   for (const f of document.forms) f.reset();
   for (const id of ['groups', 'cards', 'years', 'names', 'category', 'personName', 'personAlso', 'count', 'familyCount', 'welcomeTitle', 'welcomeNames', 'welcomeCount']) $(id).replaceChildren();
@@ -347,7 +347,7 @@ async function welcome(next) {
 // ---------- signing in with an emailed code ----------
 
 const service = site.online ? accountService(site.online) : null;
-const account = {token: '', api: null, me: null, rows: new Map(), last: 0, synced: 0};
+const account = {token: '', api: null, me: null, rows: new Map(), last: 0, synced: 0, photos: new Map(), photoLast: 0};
 const SESSION = 'FAT_SESSION';
 const keep = {
   get() { try { return JSON.parse(localStorage.getItem(SESSION)) || null; } catch { return null; } },
@@ -384,7 +384,7 @@ $('codeForm').addEventListener('submit', async e => {
   try {
     const {token, me} = await service.signIn(mailTo, code);
     if (mine !== turn) return;
-    Object.assign(account, {token, api: service.with(token), me, rows: new Map(), last: 0});
+    Object.assign(account, {token, api: service.with(token), me, rows: new Map(), last: 0, photos: new Map(), photoLast: 0});
     const news = await account.api.news();
     if (mine !== turn) return;
     keep.set({token, email: me.email}); take(news); saveSnapshot();
@@ -401,17 +401,47 @@ function take(news) {
   for (const x of news.changed) account.rows.set(x.record.id, x);
   account.last = news.last; account.synced = Date.now();
 }
-const saveSnapshot = () => { const {me, rows, last} = account; return db?.snapshot.save({me, last, rows: [...rows.values()]}).catch(() => {}); };
+const saveSnapshot = () => { const {me, rows, last, photos, photoLast} = account; return db?.snapshot.save({me, last, rows: [...rows.values()], photos: [...photos], photoLast}).catch(() => {}); };
 const accountView = () => ({kind: 'account', session: accountSession, me: account.me, records: [...account.rows.values()].map(x => x.record), people: account.me.people});
 const mayChange = x => archive?.kind === 'account' && (account.me.admin || core.namesFor(account.me.person, account.me.people).some(p => p.name === x.author || p.aka.includes(x.author)));
 async function openAccount() {
+  if (!account.photoLast) syncPhotos();
   await reveal(accountView());
   const mine = turn; setTimeout(() => { if (mine === turn) treat(); }, calm() ? 500 : 2600);
+}
+/** The pictures come after the words, so a slow connection never holds the testimonies back. */
+async function syncPhotos() {
+  const {api} = account, news = await api?.photos(account.photoLast).catch(() => null);
+  if (account.api !== api || !news?.rows.length) return;
+  for (const [name, data] of news.rows) data ? account.photos.set(name, data) : account.photos.delete(name);
+  account.photoLast = news.last; saveSnapshot(); drawFaces();
+}
+const photoOf = name => archive?.kind === 'account' && account.photos.get(name) || '';
+function putFace(box, name) {
+  const data = photoOf(name), had = box.querySelector(':scope > .face'); box.classList.toggle('pic', !!data);
+  if (!data) return had?.remove();
+  const src = 'data:image/jpeg;base64,' + data; if (had?.src === src) return;
+  const img = had || el('img', 'face'); img.alt = ''; img.draggable = false; img.src = src; if (!had) box.prepend(img);
+}
+function drawFaces() {
+  if (!archive) return;
+  for (const x of bubbles) putFace(x.b, x.name);
+  if (view.person) facePerson();
+}
+function clearFace() { const b = $('face'); b.hidden = true; b.classList.remove('pic'); b.querySelector('.face')?.remove(); b.removeAttribute('aria-label'); delete b.dataset.face; delete $('photo').dataset.name; $('photoTitle').textContent = ''; }
+/** The round picture on a person's own page. Only an admin can change it. */
+function facePerson() {
+  const p = archive.everyone.find(x => x.name === view.person), b = $('face'), admin = archive.kind === 'account' && archive.me.admin && !!p;
+  b.hidden = !p || !(photoOf(p.name) || admin); if (b.hidden) return b.querySelector('.face')?.remove();
+  b.dataset.face = p.name[0]; b.style.setProperty('--h', HUES[Math.max(0, archive.everyone.indexOf(p)) % HUES.length]); putFace(b, p.name);
+  b.disabled = !admin; $('faceNote').textContent = admin ? photoOf(p.name) ? 'Change picture' : 'Add a picture' : '';
+  b.setAttribute('aria-label', admin ? `${photoOf(p.name) ? 'Change' : 'Add'} the picture of ${p.name}` : `Picture of ${p.name}`);
 }
 /** Brings in what changed since this phone last looked. */
 async function sync() {
   const mine = turn, {api} = account;
   if (!api) return;
+  syncPhotos();
   const [me, news] = await Promise.all([api.me(), api.news(account.last)]);
   if (mine !== turn || account.api !== api) return;
   const same = JSON.stringify(me) === JSON.stringify(account.me) && !news.changed.length && !news.gone.length;
@@ -454,7 +484,7 @@ async function comeBack() {
   gateForms('opening'); scene?.working(true);
   const kept = await db?.snapshot.load().catch(() => null);
   if (mine !== turn) return;
-  if (kept?.me?.email === had.email) { Object.assign(account, {me: {...kept.me, people: core.cleanPeople(kept.me.people)}, last: kept.last, rows: new Map(kept.rows.map(x => [x.record.id, x]))}); gateMode = 'mail'; await wait(scene ? 700 : 0); if (mine !== turn) return; const opening = openAccount(); syncQuietly(); await opening; return; }
+  if (kept?.me?.email === had.email) { Object.assign(account, {me: {...kept.me, people: core.cleanPeople(kept.me.people)}, last: kept.last, rows: new Map(kept.rows.map(x => [x.record.id, x])), photos: new Map(kept.photos || []), photoLast: kept.photoLast || 0}); gateMode = 'mail'; await wait(scene ? 700 : 0); if (mine !== turn) return; const opening = openAccount(); syncQuietly(); await opening; return; }
   try { const [me, news] = await Promise.all([account.api.me(), account.api.news()]); if (mine !== turn) return; account.me = me; take(news); saveSnapshot(); gateMode = 'mail'; await openAccount(); }
   catch (err) { if (mine !== turn) return; if (err.status === 401) keep.set(null); scene?.working(false); gateForms('mail'); placeOrb(); err.status === 401 ? notice('Please sign in again.') : say(err); }
 }
@@ -877,3 +907,43 @@ openDatabase().then(x => {
   // Another tab saved something in my own archive: show it here too.
   db.onChange(async shelf => { const s = ownSession(); if (shelf !== 'own' || !s || s.readOnly) return; try { const saved = await s.load(); if (ownSession() === s) showSaved(saved); } catch { lockAll('Your archive was changed in another tab. Open it again.'); } });
 }, () => {}).then(comeBack);
+
+// ---------- a person's picture ----------
+
+let shot = null;
+const SIDE = 384;
+function shutPhoto() { shot?.img?.close?.(); shot = null; $('photoCanvas').getContext('2d')?.clearRect(0, 0, SIDE, SIDE); if ($('photo').open) $('photo').close(); }
+function paintPhoto() {
+  if (!shot) return; const {img} = shot, g = $('photoCanvas').getContext('2d'), k = SIDE / Math.min(img.width, img.height) * shot.zoom, w = img.width * k, h = img.height * k;
+  shot.x = Math.min(0, Math.max(SIDE - w, shot.x)); shot.y = Math.min(0, Math.max(SIDE - h, shot.y));
+  g.fillStyle = '#fff'; g.fillRect(0, 0, SIDE, SIDE); g.imageSmoothingQuality = 'high'; g.drawImage(img, shot.x, shot.y, w, h);
+}
+$('face').addEventListener('click', () => { if (!photoOf(view.person)) return $('pickPhoto').click(); openPhoto(null); });
+function openPhoto(img) {
+  const name = view.person; shutPhoto(); if (!name) return;
+  $('photoTitle').textContent = `Picture of ${name.split(' ')[0]}`; $('photoEdit').hidden = $('photoSave').hidden = !img; $('photoOff').hidden = !!img || !photoOf(name); $('photoOther').textContent = img ? 'Choose another' : 'Choose a new picture'; $('photo').dataset.name = name;
+  if (img) { const k = SIDE / Math.min(img.width, img.height); shot = {img, zoom: 1, x: (SIDE - img.width * k) / 2, y: (SIDE - img.height * k) * .3}; $('photoZoom').value = 1; paintPhoto(); }
+  $('photo').showModal();
+}
+$('photoOther').addEventListener('click', () => $('pickPhoto').click());
+$('pickPhoto').addEventListener('change', async e => {
+  const file = e.target.files[0], mine = turn, name = view.person; e.target.value = ''; if (!file) return;
+  try {
+    const img = await createImageBitmap(file, {imageOrientation: 'from-image'}).catch(() => { throw Error('This picture can’t be opened here. Choose a JPG or PNG picture.'); });
+    if (mine !== turn || view.person !== name) return img.close();
+    openPhoto(img);
+  } catch (err) { say(err); }
+});
+$('photoZoom').addEventListener('input', e => { if (!shot) return; const z = +e.target.value, r = z / shot.zoom, c = SIDE / 2; shot.x = c - (c - shot.x) * r; shot.y = c - (c - shot.y) * r; shot.zoom = z; paintPhoto(); });
+$('photoCanvas').addEventListener('pointerdown', e => { if (!shot) return; e.target.setPointerCapture(e.pointerId); shot.from = [e.clientX, e.clientY]; });
+$('photoCanvas').addEventListener('pointermove', e => { if (!shot?.from) return; const k = SIDE / e.target.getBoundingClientRect().width; shot.x += (e.clientX - shot.from[0]) * k; shot.y += (e.clientY - shot.from[1]) * k; shot.from = [e.clientX, e.clientY]; paintPhoto(); });
+for (const t of ['pointerup', 'pointercancel']) $('photoCanvas').addEventListener(t, () => { if (shot) shot.from = null; });
+async function savePhoto(data) {
+  const name = $('photo').dataset.name, mine = turn, buttons = [$('photoSave'), $('photoOff')]; for (const b of buttons) b.disabled = true;
+  try { await account.api.setPhoto(name, data); if (mine !== turn) return; await syncPhotos(); shutPhoto(); notice(data ? `${name.split(' ')[0]}’s picture is on the family tree.` : 'The picture is off.'); }
+  catch (err) { if (mine === turn) say(err); }
+  finally { for (const b of buttons) b.disabled = false; }
+}
+$('photoSave').addEventListener('click', () => { if (shot) savePhoto($('photoCanvas').toDataURL('image/jpeg', .84).split(',')[1]); });
+$('photoOff').addEventListener('click', () => savePhoto(''));
+$('photo').addEventListener('close', () => { if (shot) shutPhoto(); });

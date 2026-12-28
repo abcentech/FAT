@@ -169,6 +169,22 @@ test('an admin sets the order of the homes, and only an admin can', async () => 
   await assert.rejects(eve.orderHomes(before), refused(403)); assert.equal((await homes(eve))[0], before[1]);
 });
 
+test('only an admin adds a picture, everyone signed in sees it, and nobody else can', async () => {
+  const db = memoryD1(), svc = accountService(at, (url, o) => worker.fetch(new Request(url, {method: o.method, headers: o.headers, body: o.body}), {...env, DB: db})), pic = '/9j/' + 'A'.repeat(4000);
+  await svc.askCode(OWNER); const {token} = await svc.signIn(OWNER, sent.get(OWNER)), boss = svc.with(token);
+  db.raw.exec('DROP TABLE photos'); // the database made before there were pictures
+  await boss.importAll([], people); assert.deepEqual(await boss.photos(), {rows: [], last: 0});
+  await boss.setPhoto('Cy Sample', pic); await boss.setPhoto('Ada Sample', pic);
+  await boss.invite('eve@example.com', 'Ada Sample', false); await svc.askCode('eve@example.com');
+  const eve = svc.with((await svc.signIn('eve@example.com', sent.get('eve@example.com'))).token);
+  assert.deepEqual(await eve.photos(), {rows: [['Cy Sample', pic], ['Ada Sample', pic]], last: 2});
+  await assert.rejects(eve.setPhoto('Ada Sample', pic), refused(403)); await assert.rejects(svc.with('A'.repeat(43)).photos(), refused(401));
+  await assert.rejects(boss.setPhoto('Nobody', pic), refused(404)); await assert.rejects(boss.setPhoto('Cy Sample', 'PHN2Zz4='), refused(400)); await assert.rejects(boss.setPhoto('Cy Sample', '/9j/' + 'A'.repeat(200000)), refused(413));
+  await boss.setPhoto('Cy Sample', ''); assert.deepEqual(await eve.photos(2), {rows: [['Cy Sample', '']], last: 3});
+  await boss.savePerson({name: 'Zoe Sample', group: 'Ada and Ben', child: true}); await boss.setPhoto('Zoe Sample', pic); await boss.removePerson('Zoe Sample');
+  assert.deepEqual((await eve.photos(3)).rows, [['Zoe Sample', '']]);
+});
+
 test('a testimony removed while a phone is still downloading does not stay on it', async () => {
   const pages = [{rows: [{id: 'a', ver: 1, record: rec(1, 'Ada Sample')}, {id: id(2), ver: 2, record: rec(2, 'Ada Sample')}], more: true}, {rows: [{id: id(2), ver: 3, record: null}], more: false}];
   const news = await accountService(at, async () => Response.json(pages.shift())).with('x').news();

@@ -150,6 +150,11 @@ dialog[open]::backdrop{animation:fade .3s both}@keyframes fade{from{opacity:0}}
 .bubble:active{transform:scale(.94)}
 #tree.behind{opacity:.3}
 
+.face{display:block;width:var(--face);height:var(--face);border-radius:50%;object-fit:cover;border:3px solid #ffdc98;box-shadow:0 0 0 3px rgb(80 42 18/.6),0 0 26px hsl(var(--h) 80% 60%/.6),0 10px 22px rgb(6 4 30/.5)}.bubble.pic:before,#face.pic:before{display:none}
+#face{--face:128px;display:block;margin:0 auto 14px;padding:0;border:0;background:none;color:#fff}#face[hidden]{display:none}#face:disabled{opacity:1}#face:before{content:attr(data-face);display:grid;place-items:center;width:var(--face);height:var(--face);border-radius:50%;border:3px dashed #ffdc98;font:640 58px/1 var(--show);background:radial-gradient(circle at 34% 26%,hsl(var(--h) 78% 66%),hsl(var(--h) 60% 38%) 52%,hsl(var(--h) 62% 20%))}
+#faceNote{display:block;margin-top:9px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}#faceNote:empty{display:none}
+#photoCanvas{display:block;width:min(260px,70vw);height:auto;aspect-ratio:1;margin:6px auto 8px;border-radius:50%;touch-action:none;cursor:grab;box-shadow:0 0 0 4px #f3bd6c,0 10px 30px rgb(6 4 30/.3)}#photoEdit{text-align:center}#photoEdit input{width:100%;height:44px;padding:0;border:0;background:none;accent-color:#c9771c}#photo .solid,#photo .link{display:block;margin:10px auto 0}#photo [hidden]{display:none}
+
 /* testimonies on scrolls */
 #person{--rod:linear-gradient(#5b3217,#c98a4b 30%,#f0c78d 45%,#a4662f 66%,#4e2a12)}
 #cards{gap:26px;padding:4px 16px}
@@ -175,7 +180,7 @@ dialog[open]::backdrop{animation:fade .3s both}@keyframes fade{from{opacity:0}}
 #limbs .heart{transform-box:fill-box;transform-origin:center;transition:scale .7s cubic-bezier(.2,2,.4,1) var(--at);animation:beat 1.7s ease-in-out infinite}.young #limbs .heart{scale:0;transition:none}@keyframes beat{0%,40%,to{transform:none}15%{transform:scale(1.28)}28%{transform:scale(1.05)}}
 .group h3{transition:opacity .5s calc(var(--at) + .3s),transform .7s cubic-bezier(.2,1.5,.4,1) calc(var(--at) + .3s)}.young .group h3{opacity:0;transform:translateY(20px) scale(.6);transition:none}
 .group li{--in:calc(var(--at) + .55s + var(--j)*.16s);transition:opacity .4s var(--in),transform .95s cubic-bezier(.2,1.7,.35,1) var(--in)}.young .group li{opacity:0;transform:translateY(-34px) scale(.1) rotate(-50deg);transition:none}
-.bubble:before{animation:aura 3.6s ease-in-out infinite;animation-delay:calc(var(--h)*-31ms)}@keyframes aura{50%{box-shadow:0 0 0 5px rgb(255 214 130/.35),0 0 44px hsl(var(--h) 90% 66%/.95),0 10px 22px rgb(6 4 30/.5);translate:0 -3px}}
+.bubble:before,.bubble .face{animation:aura 3.6s ease-in-out infinite;animation-delay:calc(var(--h)*-31ms)}@keyframes aura{50%{box-shadow:0 0 0 5px rgb(255 214 130/.35),0 0 44px hsl(var(--h) 90% 66%/.95),0 10px 22px rgb(6 4 30/.5);translate:0 -3px}}
 #person{overflow-x:clip}#cards{perspective:1100px}
 .rolled .card{opacity:0;transform:translateY(90px) rotateX(-58deg) rotateZ(5deg) scale(.72);transform-origin:50% 0;transition:opacity .35s,transform .95s cubic-bezier(.2,1.45,.35,1)}.rolled:nth-child(even) .card{transform:translateY(90px) rotateX(-58deg) rotateZ(-5deg) scale(.72)}.rolled.grown .card{opacity:1;transform:none}.rolled.grown .card:active{transform:scale(.97);transition-duration:.12s}
 .rolled .paper{clip-path:inset(0 0 100% 0);transition:clip-path 1.15s cubic-bezier(.3,1.25,.45,1) .62s}.rolled .card:after{top:14px;transition:top 1.15s cubic-bezier(.3,1.25,.45,1) .62s}
